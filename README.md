@@ -56,11 +56,19 @@ Training exports, notes, check-ins, preferences and accepted AI answers are stor
 
 ## Remaining owner validation
 
-- Register the Android app, populate Firebase configuration and allowlist the App Check debug token.
-- Exercise real cloud inference after consent and local Nano 4 inference on supported, enrolled hardware.
+- The local Android registration, generated Firebase configuration, App Check debug token and real cloud recommendation were verified on the API 37 emulator on November 22, 2026. Other developers/devices still need their own ignored JSON configuration and registered debug token.
+- Exercise local Nano 4 inference on supported, enrolled physical hardware; this path has not been verified on the emulator.
 - Validate release signing and Play Integrity before distribution.
 - Direct Garmin API sync, configurable bedtime, saved-answer comparison and Firestore persistence are not implemented in this Android version. Import an anonymised Pocket Pacer JSON export instead. Provider names are plain text and imply no affiliation.
 - Repository starts private, matching the original project's pre-submission policy. Make it public with its Apache license before a hackathon submission, after reviewing the official rules.
+
+The optional `FirebaseConnectionTest` verifies real App Check attestation and a validated AI recommendation through the Android SDK. It is skipped unless explicitly enabled, because it contacts the live backend. After configuring Firebase and registering the device token, run:
+
+```sh
+./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.pocketpacer.android.FirebaseConnectionTest -Pandroid.testInstrumentationRunnerArguments.verifyFirebase=true
+```
+
+Connected tests preserve app installations so a test run does not discard the device's registered debug identity.
 
 ## Source layout
 

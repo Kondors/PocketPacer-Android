@@ -22,8 +22,9 @@ Read this file, inspect Git status, preserve unrelated edits, and update `docs/w
 - [x] Firebase hybrid integration, explicit cloud consent, validation, retry and safety fallback implemented.
 - [x] Debug/release APK build, 14 unit tests, lint and two emulator UI smoke tests verified.
 - [x] Android Firebase app registered and local Google Services configuration supplied.
-- [ ] App Check debug token registered and validated by the owner.
-- [ ] Actual cloud and Nano 4 on-device inference verified.
+- [x] App Check debug token registered and validated against Firebase.
+- [x] Actual cloud inference verified through the native Android SDK on the API 37 emulator.
+- [ ] Nano 4 on-device inference verified on supported physical hardware.
 - [x] Source pushed to the separate GitHub repository.
 
 See README for current limitations and setup. Hackathon platform rules: the original project's `docs/hackathon-rules.md`; official rules govern. Do not represent an emulator demo as verified on-device AI.

@@ -49,4 +49,16 @@ class PacerSmokeTest {
         compose.onNodeWithTag("garmin-key").assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString("")))
         compose.onNodeWithText("Connect and import").assertIsNotEnabled()
     }
+
+    @Test fun emulatorOnDeviceCheckReportsPhysicalDeviceRequirement() {
+        org.junit.Assume.assumeTrue(BuildConfig.FIREBASE_CONFIGURED)
+        org.junit.Assume.assumeTrue(android.os.Build.HARDWARE in setOf("goldfish", "ranchu"))
+        compose.onNodeWithText("Connect", useUnmergedTree = true).performClick()
+        compose.onNodeWithTag("connect-list").performScrollToNode(hasText("Test on-device AI"))
+        compose.onNodeWithText("Test on-device AI").performClick()
+        compose.waitUntil(5000) {
+            compose.onAllNodes(hasText("this Android emulator cannot run Gemini Nano", substring = true)).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Test on-device AI").assertIsEnabled()
+    }
 }

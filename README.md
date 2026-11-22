@@ -26,12 +26,12 @@ The Gradle wrapper is included; a global Gradle install is unnecessary. The buil
 
 - **Today:** planned session from actual demo history; morning/midday/evening alternatives; sleep, HRV and resting HR; Great/OK/Tired/Sore check-in and optional note; a separate adjusted-session card with its true source.
 - **Data:** weekly distance, sleep and training load charts; recent activities; recovery values and concerns. Calendar weeks and rolling windows are explicitly labelled. Missing recovery values stay missing.
-- **Connect:** Garmin personal API key import, local version 1 JSON import, switch back to demo, cloud opt-in, on-device model availability/download and weather city search. No device location permission.
+- **Connect:** Garmin personal API key import, switch back to demo, cloud opt-in, stable on-device model availability/download and a local-only diagnostic test, plus weather city search. No device location permission.
 - **Offline planning:** the same anonymised 12-week dataset as the web app, with relative dates mapped to today. Imports are anchored to their export date, so old sleep/HRV never becomes "last night".
 - **Native AI integration:** Firebase AI Logic, on-device first, optional cloud fallback, structured JSON validation, one retry and post-generation limits. Result caching uses the full input snapshot, slot, weather, consent and policy version.
 - **Open-Meteo weather:** forecast for the chosen workout hour, fetched in UTC; 30-minute local cache. Unavailable forecasts are clearly labelled. Weather warnings enter the model's limits and context; thunderstorms force rest.
 
-This is a native app with Android navigation, file picker, lifecycle state and system insets. It does not embed a website or use a WebView.
+This is a native app with Android navigation, lifecycle state and system insets. It does not embed a website or use a WebView. The manual Pocket Pacer JSON export-import card was removed in 0.2.1; existing imported datasets remain intact.
 
 ## Import your Garmin training
 
@@ -55,10 +55,16 @@ The unconfigured app is intentionally usable. AI actions then return a clearly l
 4. Download the Android app's `google-services.json` and place it at `app/google-services.json` (the app module root). Sync Gradle and rebuild. Google Services plugin 4.6.0 generates the Firebase resources from that file; Firebase initializes from those resources. The JSON is ignored by Git. Without it, the plugin is skipped and demo mode still builds. The earlier `firebase.properties` setup is no longer used.
 5. For development, run the debug app, find its `DebugAppCheckProvider` message in Logcat, and register that device's debug token in Firebase App Check. Do not commit the token.
 6. For release, configure **Play Integrity** in App Check and register the signing certificate. Only debug builds include the App Check debug provider; release uses Play Integrity.
-7. On a supported physical device, use **Connect → Check / download on-device model**. The app requests the `PREVIEW` on-device model category to target Gemini Nano 4. This needs supported hardware and AICore developer-preview enrollment; an emulator cannot verify this path.
+7. On a supported physical device, use **Connect → Check / download on-device model**, followed by **Test on-device AI** while keeping Pocket Pacer open. The app requests `OnDeviceModelOption.STABLE`, allowing AICore to choose the production model for the phone. Google lists Pixel 11 Pro under Nano 4 support. Preview enrollment is not required for the stable channel. The local test uses a fixed prompt, no training data and `ONLY_ON_DEVICE`, regardless of cloud consent; success must report `ON_DEVICE` and a nonempty response. Emulators explicitly report that local inference requires physical hardware.
 8. Leave cloud fallback off to test `ONLY_ON_DEVICE`. Enable it in Connect or the explicit consent dialog to test `PREFER_ON_DEVICE`. Source badges reflect `inferenceSource` from Firebase.
 
 Firebase's Android hybrid support is experimental. Check the [Android hybrid guide](https://firebase.google.com/docs/ai-logic/hybrid/android/get-started) and [model configuration guide](https://firebase.google.com/docs/ai-logic/hybrid/android/configuration-options) before changing integration code. Firebase BoM 35.2.0 manages the AI Logic and App Check dependencies; the on-device SDK remains explicitly pinned to 16.0.0-beta08 because it is outside the BoM.
+
+### If on-device AI is unavailable
+
+Earlier builds forced the `PREVIEW` model channel. That requires separate [AICore Developer Preview access](https://developers.google.com/ml-kit/genai/aicore-dev-preview) and could report unavailable even on supported hardware. Version 0.2.1 uses the stable channel and no longer cancels a warm-up after five seconds. Inference and the local test allow 90 seconds to accommodate a first cold start. Thinking is disabled for the short JSON recommendation, and local output has a 512-token budget. Saved answers use a new cache version so a previous preview/cloud answer isn't reused under the corrected configuration.
+
+On a Pixel, update Android AICore under **Settings → your Google profile → All services → System services → Android AICore** and check Google Play system updates. Restart if needed, then run Check/download followed by Test on-device AI. The app reports the actual AICore model name when available and safe SDK error codes with actions for storage, system updates, foreground-only use and busy/quota conditions. It does not display raw exception messages, prompts or credentials. A supported phone still needs its model to be provisioned/downloaded. See [Google's supported devices](https://developers.google.com/ml-kit/genai/). Physical Pixel verification remains outstanding until tested on a connected phone; the emulator cannot prove on-device model support.
 
 ## Planning & privacy
 
@@ -69,7 +75,7 @@ Training exports, notes, check-ins, preferences and accepted AI answers are stor
 ## Remaining owner validation
 
 - The local Android registration, generated Firebase configuration, App Check debug token and real cloud recommendation were verified on the API 37 emulator on November 22, 2026. Other developers/devices still need their own ignored JSON configuration and registered debug token.
-- Exercise local Nano 4 inference on supported, enrolled physical hardware; this path has not been verified on the emulator.
+- Exercise local Nano 4 inference on supported physical hardware with current AICore and a downloaded stable model; this path has not been verified on the emulator.
 - Validate release signing and Play Integrity before distribution.
 - Verify a live Garmin personal-key import on your device. Configurable bedtime, saved-answer comparison, background/watch sync and Firestore persistence are not implemented. Provider names are plain text and imply no affiliation.
 - Repository starts private, matching the original project's pre-submission policy. Make it public with its Apache license before a hackathon submission, after reviewing the official rules.

@@ -1,7 +1,5 @@
 package app.pocketpacer.android.ui
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -21,7 +19,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -39,7 +36,6 @@ import app.pocketpacer.android.plan.*
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import kotlinx.coroutines.launch
 
 private enum class Screen(val label: String, val icon: ImageVector) {
     TODAY("Today", Icons.Outlined.WbSunny), DATA("Data", Icons.Outlined.BarChart), CONNECT("Connect", Icons.Outlined.Link)
@@ -129,7 +125,7 @@ private fun Today(s: PacerState, vm: PacerViewModel) {
                     label = { Text("Optional note") }, minLines = 2, maxLines = 4, shape = RoundedCornerShape(12.dp))
                 Button(onClick = {
                     if (!s.cloudAllowed && !consentExplained) consentDialog = true else vm.adjust(s.result != null)
-                }, modifier = Modifier.fillMaxWidth().padding(top = 16.dp).height(54.dp), enabled = !s.busy && !s.weatherLoading && !s.garminBusy,
+                }, modifier = Modifier.fillMaxWidth().padding(top = 16.dp).height(54.dp), enabled = !s.busy && !s.weatherLoading && !s.garminBusy && !s.preparingDevice,
                     shape = RoundedCornerShape(14.dp)) {
                     if (s.busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = Background)
                     else Icon(Icons.Outlined.AutoAwesome, null, Modifier.size(19.dp))
@@ -263,20 +259,10 @@ private fun Data(s: PacerState) {
 
 @Composable
 private fun Connect(s: PacerState, vm: PacerViewModel) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     val uriHandler = LocalUriHandler.current
     // Deliberately not rememberSaveable: never write this credential into saved state.
     var garminKey by remember { mutableStateOf("") }
     var cityQuery by rememberSaveable { mutableStateOf("") }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) scope.launch {
-            val text = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                runCatching { context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readTextLimited(5_000_001) } }.getOrNull()
-            }
-            vm.importData(text ?: "")
-        }
-    }
     LazyColumn(Modifier.fillMaxSize().testTag("connect-list"), contentPadding = PaddingValues(22.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         item { PageHeading("MAKE IT YOURS", "Your data. Your call.", "A little context makes a better run.") }
         item { Panel(accent = !s.imported) {
@@ -319,15 +305,6 @@ private fun Connect(s: PacerState, vm: PacerViewModel) {
                 color = Muted, fontSize = 10.sp, lineHeight = 16.sp)
         } }
         item { Panel {
-            Eyebrow("BRING YOUR TRAINING")
-            Text("Import a Pocket Pacer export", fontSize = 19.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 10.dp))
-            Text("Choose a version 1 JSON training export from the original project. Your file stays on this device. Imported dates remain anchored to the export date.", color = Muted, fontSize = 13.sp, lineHeight = 20.sp, modifier = Modifier.padding(top = 8.dp))
-            OutlinedButton(onClick = { picker.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }, enabled = !s.garminBusy, modifier = Modifier.fillMaxWidth().padding(top = 14.dp).height(48.dp)) {
-                Icon(Icons.Outlined.UploadFile, null, Modifier.size(18.dp)); Spacer(Modifier.width(7.dp)); Text(if (s.imported) "Replace training export" else "Choose training file")
-            }
-            Text("JSON imports are another option. Garmin and Strava are not affiliated with Pocket Pacer.", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 10.dp))
-        } }
-        item { Panel {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) { Eyebrow("AI & PRIVACY"); Text("Allow cloud fallback", fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 9.dp)) }
                 Switch(checked = s.cloudAllowed, onCheckedChange = vm::cloud)
@@ -336,10 +313,16 @@ private fun Connect(s: PacerState, vm: PacerViewModel) {
             Text("If AI is unavailable, you'll see a clearly labelled safety-rules recommendation. Cloud consent is saved on this device.", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 10.dp))
             HorizontalDivider(Modifier.padding(vertical = 16.dp), color = Border)
             Text("On-device model", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+            Text("Uses AICore's stable model for this phone. Preview enrollment is not required.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 7.dp))
             Text(s.deviceStatus, color = Muted, fontSize = 12.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 7.dp))
-            OutlinedButton(onClick = vm::prepareDevice, enabled = !s.preparingDevice, modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) {
+            OutlinedButton(onClick = vm::prepareDevice, enabled = !s.preparingDevice && !s.busy, modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) {
                 Text(if (s.preparingDevice) "Preparing model…" else "Check / download on-device model")
             }
+            OutlinedButton(onClick = vm::testDevice, enabled = !s.preparingDevice && !s.busy, modifier = Modifier.fillMaxWidth()) {
+                Text("Test on-device AI")
+            }
+            Text("The test uses a small fixed prompt, no training data and no cloud fallback. Keep Pocket Pacer open while it runs.", color = Muted, fontSize = 11.sp, lineHeight = 17.sp)
+            TextButton(onClick = { uriHandler.openUri("https://developers.google.com/ml-kit/genai/") }) { Text("Device support and AICore requirements") }
         } }
         item { Panel {
             Eyebrow("RUNNING WEATHER")
@@ -355,12 +338,6 @@ private fun Connect(s: PacerState, vm: PacerViewModel) {
         s.message?.let { item { Notice(it) } }
         item { Text("Pocket Pacer for Android · ${BuildConfig.VERSION_NAME}\nDesigned for one run at a time.", color = Muted, fontSize = 11.sp, lineHeight = 18.sp) }
     }
-}
-
-private fun java.io.Reader.readTextLimited(limit: Int): String {
-    val result = StringBuilder(); val buffer = CharArray(8192)
-    while (result.length < limit) { val count = read(buffer, 0, minOf(buffer.size, limit - result.length)); if (count < 0) break; result.append(buffer, 0, count) }
-    return result.toString()
 }
 
 @Composable private fun Panel(accent: Boolean = false, content: @Composable ColumnScope.() -> Unit) {

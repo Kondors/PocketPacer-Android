@@ -26,12 +26,24 @@ The Gradle wrapper is included; a global Gradle install is unnecessary. The buil
 
 - **Today:** planned session from actual demo history; morning/midday/evening alternatives; sleep, HRV and resting HR; Great/OK/Tired/Sore check-in and optional note; a separate adjusted-session card with its true source.
 - **Data:** weekly distance, sleep and training load charts; recent activities; recovery values and concerns. Calendar weeks and rolling windows are explicitly labelled. Missing recovery values stay missing.
-- **Connect:** local version 1 JSON import, switch back to demo, cloud opt-in, on-device model availability/download and weather city search. No device location permission.
+- **Connect:** Garmin personal API key import, local version 1 JSON import, switch back to demo, cloud opt-in, on-device model availability/download and weather city search. No device location permission.
 - **Offline planning:** the same anonymised 12-week dataset as the web app, with relative dates mapped to today. Imports are anchored to their export date, so old sleep/HRV never becomes "last night".
 - **Native AI integration:** Firebase AI Logic, on-device first, optional cloud fallback, structured JSON validation, one retry and post-generation limits. Result caching uses the full input snapshot, slot, weather, consent and policy version.
 - **Open-Meteo weather:** forecast for the chosen workout hour, fetched in UTC; 30-minute local cache. Unavailable forecasts are clearly labelled. Weather warnings enter the model's limits and context; thunderstorms force rest.
 
 This is a native app with Android navigation, file picker, lifecycle state and system insets. It does not embed a website or use a WebView.
+
+## Import your Garmin training
+
+In **Connect → Connect your Garmin data**, paste a Garmin Connect **Personal API key** and tap **Connect and import**. The card links to Garmin's key-creation page. The app exchanges it for a temporary token and reads the last 84 days of activities, daily summaries, sleep, HRV, VO2 max and personal heart-rate zones. It makes about 15–17 requests, using 28-day sleep ranges, bounded rate-limit retries and a three-minute import timeout. Android calls Garmin's HTTPS API directly; it does not send your key through the website relay or Firebase.
+
+The masked key field is not saved across screens, rotation or process recreation, and clears immediately when you start an import. The key and bearer token stay in memory for that import only. Raw Garmin responses are neither logged nor written to disk. Redirects are disabled so a credential cannot be forwarded to another host.
+
+Before the result reaches storage, planning or AI, the on-device `GarminAnonymizer` copies the same explicit allowlist as the website's `garminConvert.ts`. It drops names/IDs, device IDs, GPS/place names, raw timestamps, time zones, profile/age/weight/BMI and raw sensor series. Activity names become known workout labels or generic Run/Walk/Strength/Activity. Units match the website: km, minutes and sec/km. Relative days plus a local export-date anchor retain the real age of recovery records; the anchor is not sent to AI. No activity-detail, planned-workout or FIT/GPS-track requests are made.
+
+After success, Today and Data switch to **Garmin**. Only the anonymised export is stored in the app's private local preferences. Cancelling, an invalid key or a failed request keeps the previous dataset. **Switch to demo data** removes the import and clears cached recommendations. Cloud AI still requires its separate consent; it receives recovery/plan summaries, never the key or raw watch records. Garmin is not affiliated with or endorsing Pocket Pacer.
+
+Reference conversion and request-flow tests use synthetic fixtures; live Garmin account access must be verified with the owner's own key in the app. See the [Garmin Personal API guide](https://developer.garmin.com/gc-developer-program/personal/personal-api/) for creating a key.
 
 ## Enable Firebase AI
 
@@ -59,7 +71,7 @@ Training exports, notes, check-ins, preferences and accepted AI answers are stor
 - The local Android registration, generated Firebase configuration, App Check debug token and real cloud recommendation were verified on the API 37 emulator on November 22, 2026. Other developers/devices still need their own ignored JSON configuration and registered debug token.
 - Exercise local Nano 4 inference on supported, enrolled physical hardware; this path has not been verified on the emulator.
 - Validate release signing and Play Integrity before distribution.
-- Direct Garmin API sync, configurable bedtime, saved-answer comparison and Firestore persistence are not implemented in this Android version. Import an anonymised Pocket Pacer JSON export instead. Provider names are plain text and imply no affiliation.
+- Verify a live Garmin personal-key import on your device. Configurable bedtime, saved-answer comparison, background/watch sync and Firestore persistence are not implemented. Provider names are plain text and imply no affiliation.
 - Repository starts private, matching the original project's pre-submission policy. Make it public with its Apache license before a hackathon submission, after reviewing the official rules.
 
 The optional `FirebaseConnectionTest` verifies real App Check attestation and a validated AI recommendation through the Android SDK. It is skipped unless explicitly enabled, because it contacts the live backend. After configuring Firebase and registering the device token, run:

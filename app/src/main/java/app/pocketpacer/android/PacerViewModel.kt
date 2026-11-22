@@ -21,7 +21,9 @@ data class PacerState(val data: TrainingData, val plan: Plan, val slot: Slot,
     val weatherCached: Boolean = false, val city: City = City.Amsterdam, val cityResults: List<City> = emptyList(),
     val cloudAllowed: Boolean = false, val imported: Boolean = false, val message: String? = null,
     val searching: Boolean = false, val date: LocalDate = LocalDate.now(),
-    val deviceStatus: String = "Check availability on this device.", val preparingDevice: Boolean = false)
+    val deviceStatus: String = "Check availability on this device.", val preparingDevice: Boolean = false,
+    val importLabel: String = "Imported JSON", val garminBusy: Boolean = false,
+    val garminProgress: GarminProgress? = null, val garminFeedback: String? = null)
 
 class PacerViewModel(application: Application) : AndroidViewModel(application) {
     private val prefs = application.getSharedPreferences("pocket-pacer", 0)
@@ -33,13 +35,16 @@ class PacerViewModel(application: Application) : AndroidViewModel(application) {
         checkIn = runCatching { CheckIn.valueOf(prefs.getString("checkIn:${LocalDate.now()}", "OK")!!) }.getOrDefault(CheckIn.OK),
         note = prefs.getString("note:${LocalDate.now()}", "") ?: "",
         city = City(prefs.getString("city", "Amsterdam")!!, prefs.getFloat("lat", 52.3676f).toDouble(), prefs.getFloat("lon", 4.9041f).toDouble()),
-        cloudAllowed = prefs.getBoolean("cloud", false), imported = prefs.contains("import")))
+        cloudAllowed = prefs.getBoolean("cloud", false), imported = prefs.contains("import"),
+        importLabel = prefs.getString("importLabel", "Imported JSON") ?: "Imported JSON"))
     val state = _state.asStateFlow()
     private val weatherRepository = WeatherRepository(prefs)
     private val coach = AiCoach()
     private var request: Job? = null
     private var forecastRequest: Job? = null
     private var searchRequest: Job? = null
+    private var garminRequest: Job? = null
+    private var garminImportVersion = 0
     init { AiCoach.appContext = application; refreshWeather() }
 
     private fun invalidate() { request?.cancel(); _state.update { it.copy(result = null, busy = false, message = null) } }
@@ -110,13 +115,58 @@ class PacerViewModel(application: Application) : AndroidViewModel(application) {
             if (!root.has("anchorDate")) root.put("anchorDate", LocalDate.now().toString())
             val anchored = root.toString(); val imported = TrainingData.parse(anchored)
             require(imported.activities.isNotEmpty()) { "This export has no activities." }
-            invalidate(); prefs.edit().putString("import", anchored).apply()
-            _state.update { it.copy(data = imported, imported = true, plan = Planner.plan(imported, it.date, it.slot), message = "Training data imported. Stored on this device only.") }
-            refreshWeather()
+            cancelGarmin(false)
+            saveImport(anchored, imported, "Imported JSON")
         }.onFailure { _state.update { s -> s.copy(message = "Import failed: ${it.message ?: "Choose a Pocket Pacer version 1 export."}") } }
     }
+    private fun clearAnswers() {
+        val edit = prefs.edit()
+        prefs.all.keys.filter { it.startsWith("answer:") }.forEach { edit.remove(it) }
+        edit.apply()
+    }
+    private fun saveImport(json: String, data: TrainingData, label: String) {
+        invalidate(); clearAnswers()
+        prefs.edit().putString("import", json).putString("importLabel", label).apply()
+        val now = LocalDate.now()
+        _state.update { it.copy(data = data, date = now, imported = true, importLabel = label,
+            plan = Planner.plan(data, now, it.slot)) }
+        refreshWeather()
+        _state.update { it.copy(message = "$label imported. Stored on this device only.") }
+    }
+    fun connectGarmin(apiKey: String) {
+        if (_state.value.garminBusy) return
+        invalidate()
+        val generation = ++garminImportVersion
+        _state.update { it.copy(garminBusy = true, garminProgress = GarminProgress(0, 15, "Connecting to Garmin"), garminFeedback = null) }
+        garminRequest = viewModelScope.launch {
+            try {
+                val clean = GarminRepository().import(apiKey) { progress ->
+                    if (generation == garminImportVersion) _state.update { it.copy(garminProgress = progress) }
+                }
+                currentCoroutineContext().ensureActive()
+                if (generation != garminImportVersion) return@launch
+                val data = TrainingData.parse(clean)
+                saveImport(clean, data, "Garmin")
+                _state.update { it.copy(garminFeedback = "Imported ${data.activities.size} activities and ${data.sleep.size} nights of sleep. Personal fields were removed on this device.") }
+            } catch (_: TimeoutCancellationException) {
+                if (generation == garminImportVersion) _state.update { it.copy(garminFeedback = "Garmin import timed out. Your previous data is unchanged. Try again later.") }
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) {
+                if (generation == garminImportVersion) _state.update { it.copy(garminFeedback =
+                    if (e is GarminImportException) e.message else "Garmin couldn't be imported safely. Your previous data is unchanged.") }
+            } finally {
+                if (generation == garminImportVersion) _state.update { it.copy(garminBusy = false, garminProgress = null) }
+            }
+        }
+    }
+    fun cancelGarmin(showMessage: Boolean = true) {
+        ++garminImportVersion; garminRequest?.cancel(); garminRequest = null
+        _state.update { it.copy(garminBusy = false, garminProgress = null,
+            garminFeedback = if (showMessage) "Import cancelled. Your previous data is unchanged." else null) }
+    }
     fun demo() {
-        invalidate(); prefs.edit().remove("import").apply(); val data = TrainingData.parse(demoJson)
+        cancelGarmin(false)
+        invalidate(); clearAnswers(); prefs.edit().remove("import").remove("importLabel").apply(); val data = TrainingData.parse(demoJson)
         _state.update { it.copy(data = data, imported = false, plan = Planner.plan(data, it.date, it.slot)) }; refreshWeather()
     }
     private fun cacheKey(s: PacerState): String {
@@ -124,7 +174,7 @@ class PacerViewModel(application: Application) : AndroidViewModel(application) {
         return "answer:" + MessageDigest.getInstance("SHA-256").digest(input.toByteArray()).joinToString("") { "%02x".format(it) }
     }
     fun adjust(regenerate: Boolean = false) {
-        if (_state.value.busy || _state.value.weatherLoading) return
+        if (_state.value.busy || _state.value.weatherLoading || _state.value.garminBusy) return
         request = viewModelScope.launch {
             val s = _state.value; val key = cacheKey(s)
             val cached = if (regenerate) null else prefs.getString(key, null)?.let { runCatching {

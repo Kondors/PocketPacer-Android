@@ -4,6 +4,8 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import org.junit.Rule
 import org.junit.Test
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.text.AnnotatedString
 
 class PacerSmokeTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
@@ -31,5 +33,20 @@ class PacerSmokeTest {
         compose.onNodeWithTag("today-list").performScrollToNode(hasText("YOUR ADJUSTED SESSION"))
         compose.onNodeWithText("YOUR ADJUSTED SESSION").assertIsDisplayed()
         compose.onNodeWithText("Offline recommendation · no AI used").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test fun garminKeyIsClearedAfterInvalidInputAndNeverSavedAcrossScreens() {
+        compose.onNodeWithText("Connect", useUnmergedTree = true).performClick()
+        compose.onNodeWithTag("connect-list").performScrollToNode(hasTestTag("garmin-key"))
+        compose.onNodeWithTag("garmin-key").performTextInput("GCDC_…")
+        compose.onNodeWithTag("connect-list").performScrollToNode(hasText("Connect and import"))
+        compose.onNodeWithText("Connect and import").performClick()
+        compose.waitUntil(5000) { compose.onAllNodes(hasText("Copy the complete personal API key", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("garmin-key").assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString("")))
+        compose.onNodeWithText("Today", useUnmergedTree = true).performClick()
+        compose.onNodeWithText("Connect", useUnmergedTree = true).performClick()
+        compose.onNodeWithTag("connect-list").performScrollToNode(hasTestTag("garmin-key"))
+        compose.onNodeWithTag("garmin-key").assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString("")))
+        compose.onNodeWithText("Connect and import").assertIsNotEnabled()
     }
 }

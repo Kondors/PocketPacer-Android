@@ -10,7 +10,7 @@ This directory is the independent native Android application. The original Vue w
 - Firebase AI Logic only; on-device first. Cloud requires explicit opt-in. Never label a deterministic fallback as AI. Read current official Android hybrid docs before changing SDK integration.
 - Debug App Check and production Play Integrity have separate source sets. Never commit Firebase configuration, debug tokens, signing keys or raw personal exports.
 - Configure Firebase through the ignored `app/google-services.json` and Google Services Gradle plugin; no JSON means a demo-only build. Firebase BoM manages AI Logic and App Check versions; on-device beta is pinned separately. The earlier `firebase.properties` configuration is retired.
-- No direct Garmin/Strava integration, multi-week planning, watch sync or social features without a new request.
+- Garmin personal-key import is authorised: direct HTTPS to the Personal API, memory-only credentials, website-equivalent allowlist anonymisation before persistence/planning/AI. Keep raw Garmin responses out of storage, logs and model inputs. No Strava, multi-week planning, watch sync or social features without a new request.
 - New GitHub repo: `Kondors/PocketPacer-Android`, private until owner chooses publication. Keep Kondors primary commit author and add `Co-authored-by: Codex <codex@openai.com>` for Codex commits.
 
 ## Workflow
@@ -25,6 +25,8 @@ Read this file, inspect Git status, preserve unrelated edits, and update `docs/w
 - [x] App Check debug token registered and validated against Firebase.
 - [x] Actual cloud inference verified through the native Android SDK on the API 37 emulator.
 - [ ] Nano 4 on-device inference verified on supported physical hardware.
+- [x] Garmin key import, website-equivalent anonymisation and native key-entry checks verified with synthetic responses (23 unit tests; emulator privacy check).
+- [ ] Live Garmin import verified by the owner using their own personal key.
 - [x] Source pushed to the separate GitHub repository.
 
 See README for current limitations and setup. Hackathon platform rules: the original project's `docs/hackathon-rules.md`; official rules govern. Do not represent an emulator demo as verified on-device AI.

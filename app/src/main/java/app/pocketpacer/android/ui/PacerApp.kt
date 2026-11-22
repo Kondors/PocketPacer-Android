@@ -23,6 +23,10 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -60,7 +64,7 @@ fun PacerApp(state: PacerState, vm: PacerViewModel) {
                 Image(painterResource(R.drawable.ic_pacer), null, Modifier.size(36.dp))
                 Spacer(Modifier.width(8.dp))
                 Text("Pocket Pacer", fontSize = 19.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                Badge(if (state.imported) "LOCAL DATA" else "DEMO", Lime)
+                Badge(if (!state.imported) "DEMO" else if (state.importLabel == "Garmin") "GARMIN" else "LOCAL DATA", Lime)
             }
             when (screen) {
                 Screen.TODAY -> Today(state, vm)
@@ -125,7 +129,7 @@ private fun Today(s: PacerState, vm: PacerViewModel) {
                     label = { Text("Optional note") }, minLines = 2, maxLines = 4, shape = RoundedCornerShape(12.dp))
                 Button(onClick = {
                     if (!s.cloudAllowed && !consentExplained) consentDialog = true else vm.adjust(s.result != null)
-                }, modifier = Modifier.fillMaxWidth().padding(top = 16.dp).height(54.dp), enabled = !s.busy && !s.weatherLoading,
+                }, modifier = Modifier.fillMaxWidth().padding(top = 16.dp).height(54.dp), enabled = !s.busy && !s.weatherLoading && !s.garminBusy,
                     shape = RoundedCornerShape(14.dp)) {
                     if (s.busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = Background)
                     else Icon(Icons.Outlined.AutoAwesome, null, Modifier.size(19.dp))
@@ -253,7 +257,7 @@ private fun Data(s: PacerState) {
             if (p.concerns.isNotEmpty()) item { Panel { Eyebrow("RECOVERY CONCERNS", Amber); p.concerns.forEach { Text(it, color = Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 12.dp)) } } }
             item { Panel { Eyebrow("IN CONTEXT"); p.normal.forEach { Text(it, color = Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 12.dp)) }; if (p.normal.isEmpty()) Text("No current recovery signals available.", color = Muted) } }
         }
-        item { Text(if (s.imported) "Imported data · stored on this device" else "Anonymised demo data · real training, no personal details", color = Muted, fontSize = 11.sp) }
+        item { Text(if (s.imported) "${s.importLabel} · stored on this device" else "Anonymised demo data · real training, no personal details", color = Muted, fontSize = 11.sp) }
     }
 }
 
@@ -261,6 +265,9 @@ private fun Data(s: PacerState) {
 private fun Connect(s: PacerState, vm: PacerViewModel) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val uriHandler = LocalUriHandler.current
+    // Deliberately not rememberSaveable: never write this credential into saved state.
+    var garminKey by remember { mutableStateOf("") }
     var cityQuery by rememberSaveable { mutableStateOf("") }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch {
@@ -270,7 +277,7 @@ private fun Connect(s: PacerState, vm: PacerViewModel) {
             vm.importData(text ?: "")
         }
     }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(22.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+    LazyColumn(Modifier.fillMaxSize().testTag("connect-list"), contentPadding = PaddingValues(22.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         item { PageHeading("MAKE IT YOURS", "Your data. Your call.", "A little context makes a better run.") }
         item { Panel(accent = !s.imported) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Icon(Icons.Outlined.DirectionsRun, null, tint = Lime); Badge(if (s.imported) "AVAILABLE" else "ACTIVE", Lime) }
@@ -278,14 +285,47 @@ private fun Connect(s: PacerState, vm: PacerViewModel) {
             Text("12 weeks of anonymised training, sleep and recovery. No account or watch needed.", color = Muted, fontSize = 13.sp, lineHeight = 20.sp, modifier = Modifier.padding(top = 8.dp))
             if (s.imported) OutlinedButton(onClick = vm::demo, modifier = Modifier.padding(top = 12.dp)) { Text("Switch to demo data") }
         } }
+        item { Panel(accent = s.imported && s.importLabel == "Garmin") {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Eyebrow("GARMIN")
+                Badge(if (s.imported && s.importLabel == "Garmin") "ACTIVE" else "PERSONAL API", Lime)
+            }
+            Text("Connect your Garmin data", fontSize = 21.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 12.dp))
+            Text("Import the last 12 weeks of activities, sleep and recovery using your personal API key.", color = Muted,
+                fontSize = 13.sp, lineHeight = 20.sp, modifier = Modifier.padding(top = 8.dp))
+            Text("The key goes directly to Garmin over HTTPS and stays in memory for this import only. Personal fields are removed on this device before saving or planning; AI receives only the usual summary.",
+                color = Muted, fontSize = 12.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 10.dp))
+            OutlinedTextField(value = garminKey, onValueChange = { garminKey = it.take(4096) }, enabled = !s.garminBusy,
+                label = { Text("Garmin personal API key") }, placeholder = { Text("GCDC_…") },
+                visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
+                singleLine = true, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().padding(top = 14.dp).testTag("garmin-key"))
+            Button(onClick = {
+                val key = garminKey.trim()
+                garminKey = "" // Clear the field immediately, including on failed/cancelled requests.
+                vm.connectGarmin(key)
+            }, enabled = !s.garminBusy && garminKey.isNotBlank(), modifier = Modifier.fillMaxWidth().padding(top = 10.dp).heightIn(min = 48.dp)) {
+                Text(if (s.garminBusy) "Importing from Garmin…" else "Connect and import")
+            }
+            s.garminProgress?.let { progress ->
+                LinearProgressIndicator(progress = { progress.done.toFloat() / progress.total }, color = Lime,
+                    trackColor = Border, modifier = Modifier.fillMaxWidth().padding(top = 14.dp))
+                Text("${progress.step} · ${progress.done}/${progress.total}", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 7.dp))
+            }
+            if (s.garminBusy) TextButton(onClick = { vm.cancelGarmin() }) { Text("Cancel Garmin import") }
+            s.garminFeedback?.let { Text(it, color = Muted, fontSize = 12.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 12.dp)) }
+            TextButton(onClick = { uriHandler.openUri("https://connect.garmin.com/app/settings/personalApiToken") }) { Text("Create a personal key in Garmin Connect") }
+            Text("Not affiliated with or endorsed by Garmin. This uses the personal API, not an official Pocket Pacer integration.",
+                color = Muted, fontSize = 10.sp, lineHeight = 16.sp)
+        } }
         item { Panel {
             Eyebrow("BRING YOUR TRAINING")
             Text("Import a Pocket Pacer export", fontSize = 19.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 10.dp))
             Text("Choose a version 1 JSON training export from the original project. Your file stays on this device. Imported dates remain anchored to the export date.", color = Muted, fontSize = 13.sp, lineHeight = 20.sp, modifier = Modifier.padding(top = 8.dp))
-            OutlinedButton(onClick = { picker.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }, modifier = Modifier.fillMaxWidth().padding(top = 14.dp).height(48.dp)) {
+            OutlinedButton(onClick = { picker.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }, enabled = !s.garminBusy, modifier = Modifier.fillMaxWidth().padding(top = 14.dp).height(48.dp)) {
                 Icon(Icons.Outlined.UploadFile, null, Modifier.size(18.dp)); Spacer(Modifier.width(7.dp)); Text(if (s.imported) "Replace training export" else "Choose training file")
             }
-            Text("Direct Garmin account sync isn't available in this build. Garmin and Strava are not affiliated with Pocket Pacer.", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 10.dp))
+            Text("JSON imports are another option. Garmin and Strava are not affiliated with Pocket Pacer.", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 10.dp))
         } }
         item { Panel {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -313,7 +353,7 @@ private fun Connect(s: PacerState, vm: PacerViewModel) {
             TextButton(onClick = vm::refreshWeather) { Text("Refresh forecast") }
         } }
         s.message?.let { item { Notice(it) } }
-        item { Text("Pocket Pacer for Android · 0.1.0\nDesigned for one run at a time.", color = Muted, fontSize = 11.sp, lineHeight = 18.sp) }
+        item { Text("Pocket Pacer for Android · ${BuildConfig.VERSION_NAME}\nDesigned for one run at a time.", color = Muted, fontSize = 11.sp, lineHeight = 18.sp) }
     }
 }
 

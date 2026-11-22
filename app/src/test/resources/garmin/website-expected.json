@@ -1,0 +1,157 @@
+{
+  "version": 1,
+  "anchorDate": "2026-11-22",
+  "note": "Anonymised Garmin import. Day offsets are relative to the export date.",
+  "range": {
+    "fromDay": -83,
+    "toDay": 0
+  },
+  "units": {
+    "distance": "km",
+    "pace": "sec/km",
+    "duration": "min"
+  },
+  "hrZones": {
+    "method": "HR_MAX",
+    "floors": [
+      101,
+      119,
+      139,
+      158,
+      178
+    ],
+    "max": 201,
+    "lactateThreshold": 176
+  },
+  "activities": [
+    {
+      "day": -3,
+      "startHour": 7,
+      "type": "strength_training",
+      "name": "Strength",
+      "distanceKm": 0,
+      "durationMin": 30,
+      "movingMin": 30,
+      "avgPaceSecPerKm": null,
+      "avgGradeAdjustedPaceSecPerKm": null,
+      "elevationGainM": null,
+      "avgHr": null,
+      "maxHr": null,
+      "avgCadenceSpm": null,
+      "avgPowerW": null,
+      "avgStrideCm": null,
+      "avgGroundContactMs": null,
+      "avgVerticalOscillationCm": null,
+      "aerobicTrainingEffect": null,
+      "anaerobicTrainingEffect": null,
+      "trainingEffectLabel": null,
+      "trainingLoad": null,
+      "hrZoneMin": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "moderateIntensityMin": 0,
+      "vigorousIntensityMin": 0,
+      "bodyBatteryChange": null,
+      "calories": null,
+      "feel": null,
+      "rpe": null,
+      "planned": null
+    },
+    {
+      "day": -2,
+      "startHour": 21,
+      "type": "running",
+      "name": "Easy Run",
+      "distanceKm": 8.94,
+      "durationMin": 51,
+      "movingMin": 50.7,
+      "avgPaceSecPerKm": 340,
+      "avgGradeAdjustedPaceSecPerKm": 341,
+      "elevationGainM": 21,
+      "avgHr": 161,
+      "maxHr": 183,
+      "avgCadenceSpm": 169,
+      "avgPowerW": 366,
+      "avgStrideCm": 104.3,
+      "avgGroundContactMs": 267,
+      "avgVerticalOscillationCm": 8.8,
+      "aerobicTrainingEffect": 3.9,
+      "anaerobicTrainingEffect": 0,
+      "trainingEffectLabel": "TEMPO",
+      "trainingLoad": 150,
+      "hrZoneMin": [
+        0.9,
+        1.9,
+        5.7,
+        41.6,
+        0.5
+      ],
+      "moderateIntensityMin": 0,
+      "vigorousIntensityMin": 50,
+      "bodyBatteryChange": -8,
+      "calories": 741,
+      "feel": null,
+      "rpe": null,
+      "planned": null
+    }
+  ],
+  "daily": [
+    {
+      "day": 0,
+      "steps": 7108,
+      "stepGoal": 6440,
+      "restingHr": 51,
+      "minHr": 48,
+      "maxHr": 108,
+      "stressAvg": 33,
+      "stressQualifier": "balanced",
+      "bodyBatteryMin": 5,
+      "bodyBatteryMax": 71,
+      "bodyBatteryCharged": 66,
+      "bodyBatteryDrained": 47,
+      "intensityMinModerate": 0,
+      "intensityMinVigorous": 0,
+      "respirationAvg": 15,
+      "caloriesActive": 219
+    }
+  ],
+  "sleep": [
+    {
+      "day": 0,
+      "totalMin": 550,
+      "deepMin": 53,
+      "lightMin": 376,
+      "remMin": 121,
+      "awakeMin": 2,
+      "awakeCount": 1,
+      "score": 78,
+      "quality": "FAIR",
+      "avgHr": 58,
+      "avgStress": 26,
+      "avgRespiration": 13,
+      "needMin": 470,
+      "feedback": "NEGATIVE_LONG_BUT_NOT_RESTORATIVE"
+    }
+  ],
+  "hrv": [
+    {
+      "day": 0,
+      "lastNightAvg": 60,
+      "lastNight5MinHigh": 106,
+      "weeklyAvg": 54,
+      "baselineLow": 52,
+      "baselineHigh": 83,
+      "status": "BALANCED"
+    }
+  ],
+  "vo2max": [
+    {
+      "day": -1,
+      "value": 44.1
+    }
+  ]
+}

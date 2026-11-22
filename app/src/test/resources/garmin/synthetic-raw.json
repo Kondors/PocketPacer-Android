@@ -1,0 +1,178 @@
+{
+  "start": "2026-08-31",
+  "end": "2026-11-22",
+  "profile": {
+    "fullName": "PRIVATE_PERSON",
+    "age": 42,
+    "weight": 71,
+    "timezone": "PRIVATE_TIMEZONE"
+  },
+  "activities": [
+    {
+      "activityId": "PRIVATE_ACTIVITY_ID",
+      "ownerFullName": "PRIVATE_PERSON",
+      "activityName": "PRIVATE_CITY - Easy Run",
+      "startTimeLocal": "2026-11-20 21:26:50",
+      "startTimeGMT": "PRIVATE_TIMESTAMP",
+      "startLatitude": 56.951,
+      "startLongitude": 24.105,
+      "locationName": "PRIVATE_CITY",
+      "deviceId": "PRIVATE_DEVICE",
+      "description": "PRIVATE_NOTE",
+      "activityType": {
+        "typeKey": "running"
+      },
+      "distance": 8940,
+      "duration": 3061,
+      "movingDuration": 3042,
+      "avgGradeAdjustedSpeed": 2.93,
+      "elevationGain": 21.4,
+      "averageHR": 161,
+      "maxHR": 183,
+      "averageRunningCadenceInStepsPerMinute": 169.4,
+      "avgPower": 366.3,
+      "avgStrideLength": 104.34,
+      "avgGroundContactTime": 267.2,
+      "avgVerticalOscillation": 8.76,
+      "aerobicTrainingEffect": 3.9,
+      "anaerobicTrainingEffect": 0,
+      "trainingEffectLabel": "TEMPO",
+      "activityTrainingLoad": 149.6,
+      "hrTimeInZone_1": 54,
+      "hrTimeInZone_2": 114,
+      "hrTimeInZone_3": 342,
+      "hrTimeInZone_4": 2496,
+      "hrTimeInZone_5": 30,
+      "moderateIntensityMinutes": 0,
+      "vigorousIntensityMinutes": 50,
+      "differenceBodyBattery": -8,
+      "calories": 741.4
+    },
+    {
+      "activityId": "PRIVATE_OTHER_ID",
+      "activityName": "PRIVATE_PERSON workout",
+      "startTimeLocal": "2026-11-19 07:10:00",
+      "activityType": {
+        "typeKey": "strength_training"
+      },
+      "distance": 0,
+      "duration": 1800,
+      "movingDuration": 1800
+    }
+  ],
+  "dailySummaries": [
+    {
+      "userId": "PRIVATE_USER_ID",
+      "data": [
+        {
+          "calendarDate": "2026-11-22",
+          "movement": {
+            "steps": {
+              "value": 7108,
+              "goal": 6440
+            }
+          },
+          "heartRate": {
+            "restingValue": 51,
+            "minValue": 48,
+            "maxValue": 108,
+            "samples": [
+              "PRIVATE_HR_SERIES"
+            ]
+          },
+          "stress": {
+            "avgLevel": 33,
+            "qualifier": "balanced"
+          },
+          "bodyBattery": {
+            "minValue": 5,
+            "maxValue": 71,
+            "chargedValue": 66,
+            "drainedValue": 47
+          },
+          "intensityMinutes": {
+            "moderate": 0,
+            "vigorous": 0
+          },
+          "respiration": {
+            "avgValue": 15
+          },
+          "calories": {
+            "burnedActive": 219
+          },
+          "weight": 71,
+          "bmi": 22,
+          "profileName": "PRIVATE_PERSON"
+        }
+      ]
+    }
+  ],
+  "sleepSummaries": [
+    {
+      "calendarDate": "2026-11-22",
+      "sleepTimeSeconds": 33000,
+      "deepSleepSeconds": 3180,
+      "lightSleepSeconds": 22560,
+      "remSleepSeconds": 7260,
+      "awakeSleepSeconds": 120,
+      "awakeCount": 1,
+      "sleepScores": {
+        "overall": {
+          "value": 78,
+          "qualifierKey": "FAIR"
+        }
+      },
+      "avgHeartRate": 58,
+      "avgSleepStress": 26,
+      "averageRespirationValue": 13,
+      "sleepNeed": {
+        "actual": 470
+      },
+      "sleepScoreFeedback": "NEGATIVE_LONG_BUT_NOT_RESTORATIVE",
+      "sleepId": "PRIVATE_SLEEP_ID",
+      "fullName": "PRIVATE_PERSON"
+    }
+  ],
+  "hrvSummaries": [
+    {
+      "hrvSummaries": [
+        {
+          "calendarDate": "2026-11-22",
+          "lastNightAvg": 60,
+          "lastNight5MinHigh": 106,
+          "weeklyAvg": 54,
+          "baseline": {
+            "balancedLow": 52,
+            "balancedUpper": 83
+          },
+          "status": "BALANCED",
+          "readings": [
+            "PRIVATE_HRV_SERIES"
+          ]
+        }
+      ]
+    }
+  ],
+  "vo2max": [
+    {
+      "generic": {
+        "calendarDate": "2026-11-21",
+        "vo2MaxPreciseValue": 44.1,
+        "userId": "PRIVATE_USER_ID"
+      }
+    }
+  ],
+  "heartRateZones": [
+    {
+      "trainingMethod": "HR_MAX",
+      "zone1Floor": 101,
+      "zone2Floor": 119,
+      "zone3Floor": 139,
+      "zone4Floor": 158,
+      "zone5Floor": 178,
+      "maxHeartRateUsed": 201,
+      "lactateThresholdHeartRateUsed": 176,
+      "deviceId": "PRIVATE_DEVICE"
+    }
+  ]
+}

@@ -21,3 +21,5 @@ Owner setup remains: Firebase CLI has no authenticated account, so Android app r
 Source pushed to `https://github.com/Kondors/PocketPacer-Android` on `main` (initial implementation `674752f`). The final debug APK is saved locally as `artifacts/PocketPacer-0.1.0-debug.apk` and installed in the emulator. The original website repository was not changed.
 
 First GitHub Actions run exposed an obsolete `tools` package requested by `android-actions/setup-android@v3`. Changed the workflow to use the runner's preinstalled current command-line tools and install only the required SDK platform/build tools.
+
+Clean Linux CI passed: [Android run 45051939236](https://github.com/Kondors/PocketPacer-Android/actions/runs/45051939236) built the debug APK, passed the unit tests and lint, and uploaded the `pocket-pacer-debug` artifact. No Firebase credentials were supplied to CI.

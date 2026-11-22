@@ -22,6 +22,6 @@ Read this file, inspect Git status, preserve unrelated edits, and update `docs/w
 - [x] Debug/release APK build, 14 unit tests, lint and two emulator UI smoke tests verified.
 - [ ] Android Firebase app registered and App Check configured by the owner.
 - [ ] Actual cloud and Nano 4 on-device inference verified.
-- [ ] Source pushed to the separate GitHub repository.
+- [x] Source pushed to the separate GitHub repository.
 
 See README for current limitations and setup. Hackathon platform rules: the original project's `docs/hackathon-rules.md`; official rules govern. Do not represent an emulator demo as verified on-device AI.

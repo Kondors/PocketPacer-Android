@@ -13,8 +13,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-      - uses: android-actions/setup-android@v3
-      - run: sdkmanager 'platforms;android-37.0' 'build-tools;36.0.0'
+      # GitHub's Ubuntu image already includes the current Android command-line tools.
+      - run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;36.0.0"'
       - uses: gradle/actions/setup-gradle@v4
       - run: chmod +x gradlew
       - run: ./gradlew assembleDebug testDebugUnitTest lintDebug

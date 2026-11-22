@@ -19,3 +19,5 @@ Validation: debug and minified release APKs build successfully. All 14 local pla
 Owner setup remains: Firebase CLI has no authenticated account, so Android app registration and the Android-specific Firebase configuration are not provisioned. Live cloud inference and Nano 4 inference have not been verified. Physical supported hardware/enrollment, App Check setup, release signing and Play Integrity validation remain required. Direct Garmin account sync, configurable bedtime, saved-answer comparison and Firestore persistence remain outside this first Android implementation.
 
 Source pushed to `https://github.com/Kondors/PocketPacer-Android` on `main` (initial implementation `674752f`). The final debug APK is saved locally as `artifacts/PocketPacer-0.1.0-debug.apk` and installed in the emulator. The original website repository was not changed.
+
+First GitHub Actions run exposed an obsolete `tools` package requested by `android-actions/setup-android@v3`. Changed the workflow to use the runner's preinstalled current command-line tools and install only the required SDK platform/build tools.

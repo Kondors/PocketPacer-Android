@@ -21,7 +21,7 @@ class PacerSmokeTest {
     }
 
     @Test fun adjustmentShowsHonestOfflineSource() {
-        org.junit.Assume.assumeTrue(BuildConfig.FIREBASE_APP_ID.isBlank())
+        org.junit.Assume.assumeTrue(!BuildConfig.FIREBASE_CONFIGURED)
         compose.onNodeWithTag("today-list").performScrollToNode(hasText("Adjust today's run"))
         compose.waitUntil(25000) {
             compose.onAllNodes(hasText("Adjust today's run") and isEnabled()).fetchSemanticsNodes().isNotEmpty()

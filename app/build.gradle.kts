@@ -1,15 +1,14 @@
-import java.util.Properties
-
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
+    id("com.google.gms.google-services") apply false
 }
 
-val firebase = Properties().apply {
-    val config = rootProject.file("firebase.properties")
-    if (config.exists()) config.inputStream().use { load(it) }
+// Keep demo builds and CI usable without committing the owner's Firebase configuration.
+val firebaseConfigured = file("google-services.json").isFile
+if (firebaseConfigured) {
+    apply(plugin = "com.google.gms.google-services")
 }
-fun configValue(name: String) = "\"${firebase.getProperty(name, "").replace("\\", "\\\\").replace("\"", "\\\"")}\""
 
 android {
     namespace = "app.pocketpacer.android"
@@ -21,9 +20,7 @@ android {
         versionCode = 1
         versionName = "0.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        buildConfigField("String", "FIREBASE_APP_ID", configValue("appId"))
-        buildConfigField("String", "FIREBASE_API_KEY", configValue("apiKey"))
-        buildConfigField("String", "FIREBASE_PROJECT_ID", configValue("projectId"))
+        buildConfigField("boolean", "FIREBASE_CONFIGURED", firebaseConfigured.toString())
     }
     buildFeatures { compose = true; buildConfig = true }
     compileOptions {
@@ -45,10 +42,11 @@ dependencies {
     implementation("androidx.compose.ui:ui-tooling-preview")
     debugImplementation("androidx.compose.ui:ui-tooling")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
-    implementation("com.google.firebase:firebase-ai:18.2.0")
+    implementation(platform("com.google.firebase:firebase-bom:35.2.0"))
+    implementation("com.google.firebase:firebase-ai")
     implementation("com.google.firebase:firebase-ai-ondevice:16.0.0-beta08")
-    implementation("com.google.firebase:firebase-appcheck-playintegrity:20.1.0")
-    debugImplementation("com.google.firebase:firebase-appcheck-debug:20.1.0")
+    implementation("com.google.firebase:firebase-appcheck-playintegrity")
+    debugImplementation("com.google.firebase:firebase-appcheck-debug")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20250517")
     androidTestImplementation(platform("androidx.compose:compose-bom:2026.09.00"))

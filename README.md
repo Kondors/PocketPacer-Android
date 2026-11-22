@@ -40,13 +40,13 @@ The unconfigured app is intentionally usable. AI actions then return a clearly l
 1. Sign in to the Firebase console and open the original `pocketpacer-b4e48` project (or your own project).
 2. Register a **new Android app**, package **`app.pocketpacer.android`**. Do not reuse the web app's Firebase application ID.
 3. Enable Firebase AI Logic with the Gemini Developer API backend. This app requests `gemini-3.5-flash-lite` for the cloud path.
-4. Copy `firebase.properties.example` to `firebase.properties`. Fill `projectId`, the Android `appId` and its Firebase client `apiKey`. This populated file is ignored by Git. Programmatic initialization means no Google Services Gradle plugin or `google-services.json` is needed.
+4. Download the Android app's `google-services.json` and place it at `app/google-services.json` (the app module root). Sync Gradle and rebuild. Google Services plugin 4.6.0 generates the Firebase resources from that file; Firebase initializes from those resources. The JSON is ignored by Git. Without it, the plugin is skipped and demo mode still builds. The earlier `firebase.properties` setup is no longer used.
 5. For development, run the debug app, find its `DebugAppCheckProvider` message in Logcat, and register that device's debug token in Firebase App Check. Do not commit the token.
 6. For release, configure **Play Integrity** in App Check and register the signing certificate. Only debug builds include the App Check debug provider; release uses Play Integrity.
 7. On a supported physical device, use **Connect → Check / download on-device model**. The app requests the `PREVIEW` on-device model category to target Gemini Nano 4. This needs supported hardware and AICore developer-preview enrollment; an emulator cannot verify this path.
 8. Leave cloud fallback off to test `ONLY_ON_DEVICE`. Enable it in Connect or the explicit consent dialog to test `PREFER_ON_DEVICE`. Source badges reflect `inferenceSource` from Firebase.
 
-Firebase's Android hybrid support is experimental. Check the [Android hybrid guide](https://firebase.google.com/docs/ai-logic/hybrid/android/get-started) and [model configuration guide](https://firebase.google.com/docs/ai-logic/hybrid/android/configuration-options) before changing integration code. This project was implemented against Firebase AI 18.2.0 and on-device SDK 16.0.0-beta08.
+Firebase's Android hybrid support is experimental. Check the [Android hybrid guide](https://firebase.google.com/docs/ai-logic/hybrid/android/get-started) and [model configuration guide](https://firebase.google.com/docs/ai-logic/hybrid/android/configuration-options) before changing integration code. Firebase BoM 35.2.0 manages the AI Logic and App Check dependencies; the on-device SDK remains explicitly pinned to 16.0.0-beta08 because it is outside the BoM.
 
 ## Planning & privacy
 

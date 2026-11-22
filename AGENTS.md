@@ -9,6 +9,7 @@ This directory is the independent native Android application. The original Vue w
 - Plan first, model second, code-enforced limits last. Never increase the planned distance/intensity or exceed the weekly cap. Preserve sore/tired/recovery, completed-run, weather and time-of-day constraints.
 - Firebase AI Logic only; on-device first. Cloud requires explicit opt-in. Never label a deterministic fallback as AI. Read current official Android hybrid docs before changing SDK integration.
 - Debug App Check and production Play Integrity have separate source sets. Never commit Firebase configuration, debug tokens, signing keys or raw personal exports.
+- Configure Firebase through the ignored `app/google-services.json` and Google Services Gradle plugin; no JSON means a demo-only build. Firebase BoM manages AI Logic and App Check versions; on-device beta is pinned separately. The earlier `firebase.properties` configuration is retired.
 - No direct Garmin/Strava integration, multi-week planning, watch sync or social features without a new request.
 - New GitHub repo: `Kondors/PocketPacer-Android`, private until owner chooses publication. Keep Kondors primary commit author and add `Co-authored-by: Codex <codex@openai.com>` for Codex commits.
 
@@ -20,7 +21,8 @@ Read this file, inspect Git status, preserve unrelated edits, and update `docs/w
 - [x] Native Today, Data and Connect implementation with demo data and offline planning.
 - [x] Firebase hybrid integration, explicit cloud consent, validation, retry and safety fallback implemented.
 - [x] Debug/release APK build, 14 unit tests, lint and two emulator UI smoke tests verified.
-- [ ] Android Firebase app registered and App Check configured by the owner.
+- [x] Android Firebase app registered and local Google Services configuration supplied.
+- [ ] App Check debug token registered and validated by the owner.
 - [ ] Actual cloud and Nano 4 on-device inference verified.
 - [x] Source pushed to the separate GitHub repository.
 

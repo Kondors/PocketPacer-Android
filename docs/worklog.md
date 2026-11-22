@@ -23,3 +23,13 @@ Source pushed to `https://github.com/Kondors/PocketPacer-Android` on `main` (ini
 First GitHub Actions run exposed an obsolete `tools` package requested by `android-actions/setup-android@v3`. Changed the workflow to use the runner's preinstalled current command-line tools and install only the required SDK platform/build tools.
 
 Clean Linux CI passed: [Android run 45051939236](https://github.com/Kondors/PocketPacer-Android/actions/runs/45051939236) built the debug APK, passed the unit tests and lint, and uploaded the `pocket-pacer-debug` artifact. No Firebase credentials were supplied to CI.
+
+## 2026-11-22 — Local Android Firebase configuration
+
+Validated the owner-supplied `google-services.json` against package `app.pocketpacer.android` and existing Firebase project `pocketpacer-b4e48`. Copied it into the app module root at `app/google-services.json`, preserving the downloaded original. Populated the existing programmatic initialization's root `firebase.properties` from the matching Android client. Both configuration files are confirmed ignored by Git; no configuration values or tokens are recorded here. `:app:assembleDebug` passes with the supplied configuration, and the local `artifacts/PocketPacer-0.1.0-debug.apk` was refreshed. App Check token registration and live inference validation remain outstanding.
+
+## 2026-11-22 — Standard Google Services Gradle setup
+
+Implemented the owner's next Firebase-console setup step: declared Google Services plugin 4.6.0 in the root and app Gradle files and applied it when `app/google-services.json` is present. Replaced manual FirebaseOptions/BuildConfig credential initialization with Firebase initialization from plugin-generated Android resources. Missing JSON still permits demo-only/CI builds. Adopted Firebase BoM 35.2.0 for AI Logic and App Check, keeping the on-device beta explicitly pinned. Updated the configured-state UI test, README and milestones, and removed the obsolete tracked properties example. The earlier ignored local properties file is no longer read. No Firebase configuration values are committed. App Check registration and live inference validation remain outstanding.
+
+Validation: `assembleDebug`, all 14 unit tests and `lintDebug` pass. Compared generated `google_app_id` and `project_id` resources with the supplied Android JSON without logging their values. A separate build with the JSON temporarily held outside the app module also passes; restored the original JSON and rebuilt the configured APK. Refreshed `artifacts/PocketPacer-0.1.0-debug.apk`. Both local configuration files remain ignored by Git.

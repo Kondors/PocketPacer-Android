@@ -10,6 +10,16 @@ import androidx.compose.ui.text.AnnotatedString
 class PacerSmokeTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
 
+    @Test fun toneSelectionPersistsAcrossActivityRecreation() {
+        compose.onNodeWithContentDescription("AI recommendation options").performClick()
+        compose.onNodeWithText("Strict").performClick()
+        compose.activityRule.scenario.recreate()
+        compose.onNodeWithContentDescription("AI recommendation options").performClick()
+        compose.onNodeWithText("Strict").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Selected").assertExists()
+        compose.onNodeWithText("Neutral").performClick()
+    }
+
     @Test fun navigateNativeScreens() {
         compose.onNodeWithText("Find your pace.").assertIsDisplayed()
         compose.onNodeWithText("Evening").performClick()

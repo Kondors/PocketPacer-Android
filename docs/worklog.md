@@ -71,3 +71,7 @@ Removed the five-second warm-up cancellation that could interrupt a first cold s
 Validation: all 28 unit tests pass, including stable selection, cloud-consent modes and error-message privacy. Android lint passes. On the configured API 37 emulator, three UI tests pass (navigation, Garmin key privacy, physical-device diagnostic); the offline-only test is skipped as expected. The emulator cannot verify Nano 4. Version is 0.2.1 (code 3). The unrelated untracked Android Studio daemon JVM file remains untouched.
 
 Verified the 0.2.1 APK signature, saved `artifacts/PocketPacer-0.2.1-debug.apk`, updated the emulator without clearing app data, and confirmed the installed version and successful launch.
+
+## 2026-11-22 — AI recommendation tone
+
+Added a top-right options menu with the website's four tones and Neutral default. The selection persists locally, is included in the recommendation prompt and cache key, and invalidates the current answer when changed; workout limits remain governed by the existing safety rules. Verified debug build, unit tests, lint and an emulator test covering persistence across activity recreation. AI wording can vary by model.

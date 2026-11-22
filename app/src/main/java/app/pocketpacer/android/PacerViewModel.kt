@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.pocketpacer.android.ai.AiCoach
 import app.pocketpacer.android.ai.DeviceAiDiagnostics
+import app.pocketpacer.android.ai.RecommendationTone
 import app.pocketpacer.android.data.*
 import app.pocketpacer.android.plan.*
 import kotlinx.coroutines.*
@@ -24,7 +25,8 @@ data class PacerState(val data: TrainingData, val plan: Plan, val slot: Slot,
     val searching: Boolean = false, val date: LocalDate = LocalDate.now(),
     val deviceStatus: String = "Check availability on this device.", val preparingDevice: Boolean = false,
     val importLabel: String = "Imported JSON", val garminBusy: Boolean = false,
-    val garminProgress: GarminProgress? = null, val garminFeedback: String? = null)
+    val garminProgress: GarminProgress? = null, val garminFeedback: String? = null,
+    val tone: RecommendationTone = RecommendationTone.NEUTRAL)
 
 class PacerViewModel(application: Application) : AndroidViewModel(application) {
     private val prefs = application.getSharedPreferences("pocket-pacer", 0)
@@ -37,7 +39,8 @@ class PacerViewModel(application: Application) : AndroidViewModel(application) {
         note = prefs.getString("note:${LocalDate.now()}", "") ?: "",
         city = City(prefs.getString("city", "Amsterdam")!!, prefs.getFloat("lat", 52.3676f).toDouble(), prefs.getFloat("lon", 4.9041f).toDouble()),
         cloudAllowed = prefs.getBoolean("cloud", false), imported = prefs.contains("import"),
-        importLabel = prefs.getString("importLabel", "Imported JSON") ?: "Imported JSON"))
+        importLabel = prefs.getString("importLabel", "Imported JSON") ?: "Imported JSON",
+        tone = runCatching { RecommendationTone.valueOf(prefs.getString("aiTone", "NEUTRAL")!!) }.getOrDefault(RecommendationTone.NEUTRAL)))
     val state = _state.asStateFlow()
     private val weatherRepository = WeatherRepository(prefs)
     private val coach = AiCoach()
@@ -64,6 +67,11 @@ class PacerViewModel(application: Application) : AndroidViewModel(application) {
     }
     fun cloud(allowed: Boolean) {
         invalidate(); prefs.edit().putBoolean("cloud", allowed).apply(); _state.update { it.copy(cloudAllowed = allowed) }
+    }
+    fun tone(value: RecommendationTone) {
+        if (_state.value.tone == value) return
+        invalidate(); prefs.edit().putString("aiTone", value.name).apply()
+        _state.update { it.copy(tone = value) }
     }
     fun refreshDate() {
         if (_state.value.date != LocalDate.now()) {
@@ -168,7 +176,7 @@ class PacerViewModel(application: Application) : AndroidViewModel(application) {
         _state.update { it.copy(data = data, imported = false, plan = Planner.plan(data, it.date, it.slot)) }; refreshWeather()
     }
     private fun cacheKey(s: PacerState): String {
-        val input = "${Planner.POLICY_VERSION}|${AiCoach.CACHE_VERSION}|${s.date}|${s.plan}|${s.checkIn}|${s.note}|${s.weather?.copy(fetchedAt = 0)}|${s.cloudAllowed}"
+        val input = "${Planner.POLICY_VERSION}|${AiCoach.CACHE_VERSION}|${s.date}|${s.plan}|${s.checkIn}|${s.note}|${s.weather?.copy(fetchedAt = 0)}|${s.cloudAllowed}|${s.tone.name}"
         return "answer:" + MessageDigest.getInstance("SHA-256").digest(input.toByteArray()).joinToString("") { "%02x".format(it) }
     }
     fun adjust(regenerate: Boolean = false) {
@@ -181,7 +189,7 @@ class PacerViewModel(application: Application) : AndroidViewModel(application) {
             if (cached != null) { _state.update { it.copy(result = Planner.enforce(s.plan, cached, s.checkIn, s.weather)) }; return@launch }
             _state.update { it.copy(busy = true, message = null) }
             try {
-                val answer = coach.adjust(s.plan, s.checkIn, s.note, s.weather, s.cloudAllowed)
+                val answer = coach.adjust(s.plan, s.checkIn, s.note, s.weather, s.cloudAllowed, s.tone)
                 prefs.edit().putString(key, JSONObject().put("type", answer.type.name).put("km", answer.km).put("reason", answer.reason)
                     .put("source", answer.source).put("noteType", answer.noteType).toString()).apply()
                 _state.update { it.copy(result = answer, busy = false) }

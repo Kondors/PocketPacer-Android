@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.sp
 import app.pocketpacer.android.*
 import app.pocketpacer.android.R
 import app.pocketpacer.android.plan.*
+import app.pocketpacer.android.ai.RecommendationTone
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -61,6 +62,18 @@ fun PacerApp(state: PacerState, vm: PacerViewModel) {
                 Spacer(Modifier.width(8.dp))
                 Text("Pocket Pacer", fontSize = 19.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 Badge(if (!state.imported) "DEMO" else if (state.importLabel == "Garmin") "GARMIN" else "LOCAL DATA", Lime)
+                var optionsOpen by remember { mutableStateOf(false) }
+                Box {
+                    IconButton(onClick = { optionsOpen = true }) { Icon(Icons.Outlined.Tune, contentDescription = "AI recommendation options") }
+                    DropdownMenu(expanded = optionsOpen, onDismissRequest = { optionsOpen = false }) {
+                        Text("AI recommendation tone", modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp), fontWeight = FontWeight.SemiBold)
+                        RecommendationTone.entries.forEach { tone ->
+                            DropdownMenuItem(text = { Text(tone.label) }, onClick = { vm.tone(tone); optionsOpen = false },
+                                leadingIcon = { if (state.tone == tone) Icon(Icons.Outlined.Check, contentDescription = "Selected") })
+                        }
+                        Text("Used for the next AI recommendation.", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                    }
+                }
             }
             when (screen) {
                 Screen.TODAY -> Today(state, vm)

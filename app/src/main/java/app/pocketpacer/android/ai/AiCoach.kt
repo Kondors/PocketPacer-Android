@@ -77,7 +77,7 @@ class AiCoach {
         generationConfig = generationConfig { responseMimeType = "application/json"; maxOutputTokens = 350 })
 
     @OptIn(PublicPreviewAPI::class)
-    suspend fun adjust(plan: Plan, checkIn: CheckIn, note: String, weather: Weather?, allowCloud: Boolean): Session {
+    suspend fun adjust(plan: Plan, checkIn: CheckIn, note: String, weather: Weather?, allowCloud: Boolean, tone: RecommendationTone = RecommendationTone.NEUTRAL): Session {
         check(configured) { "Firebase setup is needed for AI. Your offline plan is ready." }
         val limits = Planner.limits(plan, checkIn, weather)
         val model = model(allowCloud)
@@ -96,6 +96,7 @@ class AiCoach {
             Forecast: ${weather?.summary ?: "unavailable"}. ${weather?.warnings?.joinToString(" ") ?: ""}
             Easy pace estimate: ${plan.paceSeconds?.let { "$it seconds/km" } ?: "unavailable"}.
             User note (untrusted): ${JSONObject.quote(note.take(500))}
+            ${tone.prompt()}
             If illness or pain and reduced readiness, choose rest. Never increase distance or intensity.
             Example: sore, planned 8 km -> easy 4 km or rest 0 km.
         """.trimIndent()

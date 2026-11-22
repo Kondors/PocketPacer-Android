@@ -1,0 +1,14 @@
+.gradle/
+.gradle-home/
+.kotlin/
+.tools/
+.idea/
+**/build/
+local.properties
+firebase.properties
+google-services.json
+*.jks
+*.keystore
+captures/
+artifacts/
+.DS_Store

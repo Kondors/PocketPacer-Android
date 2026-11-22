@@ -1,0 +1,79 @@
+# Pocket Pacer for Android
+
+A native **Kotlin + Jetpack Compose** companion to the original [Pocket Pacer website](https://github.com/daaaaaavis/PocketPacer). A separate Android application and Git history, sharing the original product's charcoal surfaces, lime `#C8F55A` accent, calm cards and one-day-at-a-time training approach.
+
+## Run it
+
+Open this folder in Android Studio, let Gradle sync, select an Android device or emulator and run `app`. Android 8.0 / API 26 or later is required. The app starts in demo mode without an account, watch, API key or Firebase configuration.
+
+Build from a terminal with JDK 25 (Android Studio's bundled runtime works) and Android SDK platform 37:
+
+```powershell
+$env:JAVA_HOME = 'C:\Program Files\Android\Android Studio\jbr'
+.\gradlew.bat assembleDebug
+```
+
+Android Studio writes `local.properties` for your SDK installation. Outside Studio, set `ANDROID_HOME` or create that ignored file yourself. Output: `app/build/outputs/apk/debug/app-debug.apk`.
+
+```sh
+./gradlew testDebugUnitTest lintDebug
+./gradlew connectedDebugAndroidTest  # requires a running emulator/device
+```
+
+The Gradle wrapper is included; a global Gradle install is unnecessary. The build uses AGP 9.5.1, Gradle 9.6.0, Compose BOM 2026.09.00 and the Kotlin Compose compiler plugin. Android Studio supplies the SDK and JDK, not application code.
+
+## What's included
+
+- **Today:** planned session from actual demo history; morning/midday/evening alternatives; sleep, HRV and resting HR; Great/OK/Tired/Sore check-in and optional note; a separate adjusted-session card with its true source.
+- **Data:** weekly distance, sleep and training load charts; recent activities; recovery values and concerns. Calendar weeks and rolling windows are explicitly labelled. Missing recovery values stay missing.
+- **Connect:** local version 1 JSON import, switch back to demo, cloud opt-in, on-device model availability/download and weather city search. No device location permission.
+- **Offline planning:** the same anonymised 12-week dataset as the web app, with relative dates mapped to today. Imports are anchored to their export date, so old sleep/HRV never becomes "last night".
+- **Native AI integration:** Firebase AI Logic, on-device first, optional cloud fallback, structured JSON validation, one retry and post-generation limits. Result caching uses the full input snapshot, slot, weather, consent and policy version.
+- **Open-Meteo weather:** forecast for the chosen workout hour, fetched in UTC; 30-minute local cache. Unavailable forecasts are clearly labelled. Weather warnings enter the model's limits and context; thunderstorms force rest.
+
+This is a native app with Android navigation, file picker, lifecycle state and system insets. It does not embed a website or use a WebView.
+
+## Enable Firebase AI
+
+The unconfigured app is intentionally usable. AI actions then return a clearly labelled **Safety rules** result, never a simulated AI response. Actual local and cloud inference still require owner setup and device validation.
+
+1. Sign in to the Firebase console and open the original `pocketpacer-b4e48` project (or your own project).
+2. Register a **new Android app**, package **`app.pocketpacer.android`**. Do not reuse the web app's Firebase application ID.
+3. Enable Firebase AI Logic with the Gemini Developer API backend. This app requests `gemini-3.5-flash-lite` for the cloud path.
+4. Copy `firebase.properties.example` to `firebase.properties`. Fill `projectId`, the Android `appId` and its Firebase client `apiKey`. This populated file is ignored by Git. Programmatic initialization means no Google Services Gradle plugin or `google-services.json` is needed.
+5. For development, run the debug app, find its `DebugAppCheckProvider` message in Logcat, and register that device's debug token in Firebase App Check. Do not commit the token.
+6. For release, configure **Play Integrity** in App Check and register the signing certificate. Only debug builds include the App Check debug provider; release uses Play Integrity.
+7. On a supported physical device, use **Connect → Check / download on-device model**. The app requests the `PREVIEW` on-device model category to target Gemini Nano 4. This needs supported hardware and AICore developer-preview enrollment; an emulator cannot verify this path.
+8. Leave cloud fallback off to test `ONLY_ON_DEVICE`. Enable it in Connect or the explicit consent dialog to test `PREFER_ON_DEVICE`. Source badges reflect `inferenceSource` from Firebase.
+
+Firebase's Android hybrid support is experimental. Check the [Android hybrid guide](https://firebase.google.com/docs/ai-logic/hybrid/android/get-started) and [model configuration guide](https://firebase.google.com/docs/ai-logic/hybrid/android/configuration-options) before changing integration code. This project was implemented against Firebase AI 18.2.0 and on-device SDK 16.0.0-beta08.
+
+## Planning & privacy
+
+History determines the base plan. The model chooses a session within code-generated limits; code always enforces the final distance and intensity. It cannot prescribe longer than planned or exceed the weekly cap. Sore or two recovery concerns allow only rest/easy at half distance; tired excludes tempo/strides. Already running today means rest across every slot. Hard sessions ending within four hours of the stated demo bedtime (22:00) are downgraded. Evening stays easy. Targets come from personal heart-rate zones, never the model. Duration uses a pace–heart-rate fit when enough history exists, otherwise a clearly approximate 6:30/km duration estimate.
+
+Training exports, notes, check-ins, preferences and accepted AI answers are stored in the app's private local storage. Android cloud backup and device transfer are excluded. Only summarised recovery statements, plan, check-in, optional note, timing assumptions and weather values go to AI. The model is not given the raw dataset, city name or coordinates. Anything typed in the optional note is included in the prompt, so avoid personal information there. City searches and forecast coordinates go to Open-Meteo. No analytics or background account sync is included.
+
+## Remaining owner validation
+
+- Register the Android app, populate Firebase configuration and allowlist the App Check debug token.
+- Exercise real cloud inference after consent and local Nano 4 inference on supported, enrolled hardware.
+- Validate release signing and Play Integrity before distribution.
+- Direct Garmin API sync, configurable bedtime, saved-answer comparison and Firestore persistence are not implemented in this Android version. Import an anonymised Pocket Pacer JSON export instead. Provider names are plain text and imply no affiliation.
+- Repository starts private, matching the original project's pre-submission policy. Make it public with its Apache license before a hackathon submission, after reviewing the official rules.
+
+## Source layout
+
+| Path | Purpose |
+| --- | --- |
+| `app/src/main/java/app/pocketpacer/android/ui` | Native Compose screens, theme and charts |
+| `app/src/main/java/app/pocketpacer/android/plan` | Plan, recovery signals, timing, distance and intensity limits |
+| `app/src/main/java/app/pocketpacer/android/data` | Training export parser and Open-Meteo client |
+| `app/src/main/java/app/pocketpacer/android/ai` | Firebase AI Logic inference and JSON validation |
+| `app/src/main/assets/demo.json` | Original anonymised demo data |
+| `app/src/debug`, `app/src/release` | Separate debug / Play Integrity App Check initialization |
+| `app/src/test`, `app/src/androidTest` | Planner tests and native UI smoke tests |
+
+## License & attribution
+
+[Apache 2.0](LICENSE). The demo dataset, planning approach and Latvia-outline brand asset originate from Pocket Pacer. The original website remains a separate project and is unchanged. See [NOTICE](NOTICE).

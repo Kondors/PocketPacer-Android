@@ -1,0 +1,158 @@
+package app.pocketpacer.android
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import app.pocketpacer.android.ai.AiCoach
+import app.pocketpacer.android.data.*
+import app.pocketpacer.android.plan.*
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import org.json.JSONObject
+import java.security.MessageDigest
+import java.time.LocalDate
+import java.time.LocalTime
+
+data class PacerState(val data: TrainingData, val plan: Plan, val slot: Slot,
+    val checkIn: CheckIn = CheckIn.OK, val note: String = "", val result: Session? = null,
+    val busy: Boolean = false, val weather: Weather? = null, val weatherLoading: Boolean = true,
+    val weatherCached: Boolean = false, val city: City = City.Amsterdam, val cityResults: List<City> = emptyList(),
+    val cloudAllowed: Boolean = false, val imported: Boolean = false, val message: String? = null,
+    val searching: Boolean = false, val date: LocalDate = LocalDate.now(),
+    val deviceStatus: String = "Check availability on this device.", val preparingDevice: Boolean = false)
+
+class PacerViewModel(application: Application) : AndroidViewModel(application) {
+    private val prefs = application.getSharedPreferences("pocket-pacer", 0)
+    private val demoJson = application.assets.open("demo.json").bufferedReader().use { it.readText() }
+    private fun loadData() = prefs.getString("import", null)?.let { runCatching { TrainingData.parse(it) }.getOrNull() } ?: TrainingData.parse(demoJson)
+    private val data = loadData()
+    private val slot = Slot.current(LocalTime.now()) ?: Slot.MORNING
+    private val _state = MutableStateFlow(PacerState(data, Planner.plan(data, LocalDate.now(), slot), slot,
+        checkIn = runCatching { CheckIn.valueOf(prefs.getString("checkIn:${LocalDate.now()}", "OK")!!) }.getOrDefault(CheckIn.OK),
+        note = prefs.getString("note:${LocalDate.now()}", "") ?: "",
+        city = City(prefs.getString("city", "Amsterdam")!!, prefs.getFloat("lat", 52.3676f).toDouble(), prefs.getFloat("lon", 4.9041f).toDouble()),
+        cloudAllowed = prefs.getBoolean("cloud", false), imported = prefs.contains("import")))
+    val state = _state.asStateFlow()
+    private val weatherRepository = WeatherRepository(prefs)
+    private val coach = AiCoach()
+    private var request: Job? = null
+    private var forecastRequest: Job? = null
+    private var searchRequest: Job? = null
+    init { AiCoach.appContext = application; refreshWeather() }
+
+    private fun invalidate() { request?.cancel(); _state.update { it.copy(result = null, busy = false, message = null) } }
+    fun chooseSlot(slot: Slot) {
+        invalidate()
+        _state.update { it.copy(slot = slot, plan = Planner.plan(it.data, it.date, slot)) }
+        refreshWeather()
+    }
+    fun checkIn(value: CheckIn) {
+        invalidate(); prefs.edit().putString("checkIn:${_state.value.date}", value.name).apply()
+        _state.update { it.copy(checkIn = value) }
+    }
+    fun note(value: String) {
+        invalidate(); _state.update { it.copy(note = value.take(500)) }
+        prefs.edit().putString("note:${_state.value.date}", value.take(500)).apply()
+    }
+    fun cloud(allowed: Boolean) {
+        invalidate(); prefs.edit().putBoolean("cloud", allowed).apply(); _state.update { it.copy(cloudAllowed = allowed) }
+    }
+    fun refreshDate() {
+        if (_state.value.date != LocalDate.now()) {
+            invalidate()
+            val fresh = loadData(); val now = LocalDate.now(); val slot = Slot.current(LocalTime.now()) ?: Slot.MORNING
+            _state.update { it.copy(data = fresh, date = now, slot = slot, plan = Planner.plan(fresh, now, slot), checkIn = CheckIn.OK, note = "") }
+            refreshWeather()
+        }
+    }
+    fun clearMessage() { _state.update { it.copy(message = null) } }
+    fun prepareDevice() {
+        if (_state.value.preparingDevice) return
+        viewModelScope.launch {
+            _state.update { it.copy(preparingDevice = true) }
+            try { coach.prepareDevice { message -> _state.update { it.copy(deviceStatus = message) } } }
+            catch (e: CancellationException) { throw e }
+            catch (_: Exception) { _state.update { it.copy(deviceStatus = "On-device AI isn't available here. Offline planning still works.") } }
+            finally { _state.update { it.copy(preparingDevice = false) } }
+        }
+    }
+    fun refreshWeather() {
+        invalidate()
+        forecastRequest?.cancel()
+        _state.update { it.copy(weather = null, weatherLoading = true, weatherCached = false, result = null) }
+        forecastRequest = viewModelScope.launch {
+            val s = _state.value
+            val (weather, cached) = weatherRepository.forecast(s.city, s.date, s.plan.startHour)
+            _state.update { it.copy(weather = weather, weatherLoading = false, weatherCached = cached) }
+        }
+    }
+    fun searchCity(query: String) {
+        searchRequest?.cancel()
+        searchRequest = viewModelScope.launch {
+            _state.update { it.copy(searching = true, cityResults = emptyList()) }
+            try {
+                val cities = weatherRepository.search(query)
+                _state.update { it.copy(cityResults = cities, searching = false, message = if (cities.isEmpty()) "No cities found. Try a nearby town." else null) }
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { _state.update { it.copy(searching = false, message = "City search is unavailable. Try again when online.") } }
+        }
+    }
+    fun city(city: City) {
+        invalidate(); prefs.edit().putString("city", city.name).putFloat("lat", city.latitude.toFloat()).putFloat("lon", city.longitude.toFloat()).apply()
+        _state.update { it.copy(city = city, cityResults = emptyList()) }; refreshWeather()
+    }
+    fun importData(text: String) {
+        runCatching {
+            require(text.length <= 5_000_000) { "Choose a JSON export smaller than 5 MB." }
+            val root = JSONObject(text)
+            if (!root.has("anchorDate")) root.put("anchorDate", LocalDate.now().toString())
+            val anchored = root.toString(); val imported = TrainingData.parse(anchored)
+            require(imported.activities.isNotEmpty()) { "This export has no activities." }
+            invalidate(); prefs.edit().putString("import", anchored).apply()
+            _state.update { it.copy(data = imported, imported = true, plan = Planner.plan(imported, it.date, it.slot), message = "Training data imported. Stored on this device only.") }
+            refreshWeather()
+        }.onFailure { _state.update { s -> s.copy(message = "Import failed: ${it.message ?: "Choose a Pocket Pacer version 1 export."}") } }
+    }
+    fun demo() {
+        invalidate(); prefs.edit().remove("import").apply(); val data = TrainingData.parse(demoJson)
+        _state.update { it.copy(data = data, imported = false, plan = Planner.plan(data, it.date, it.slot)) }; refreshWeather()
+    }
+    private fun cacheKey(s: PacerState): String {
+        val input = "${Planner.POLICY_VERSION}|${s.date}|${s.plan}|${s.checkIn}|${s.note}|${s.weather?.copy(fetchedAt = 0)}|${s.cloudAllowed}"
+        return "answer:" + MessageDigest.getInstance("SHA-256").digest(input.toByteArray()).joinToString("") { "%02x".format(it) }
+    }
+    fun adjust(regenerate: Boolean = false) {
+        if (_state.value.busy || _state.value.weatherLoading) return
+        request = viewModelScope.launch {
+            val s = _state.value; val key = cacheKey(s)
+            val cached = if (regenerate) null else prefs.getString(key, null)?.let { runCatching {
+                val o = JSONObject(it); Session(SessionType.valueOf(o.getString("type")), o.getDouble("km"), o.getString("reason"), o.getString("source"), o.optString("noteType", "none"))
+            }.getOrNull() }
+            if (cached != null) { _state.update { it.copy(result = Planner.enforce(s.plan, cached, s.checkIn, s.weather)) }; return@launch }
+            _state.update { it.copy(busy = true, message = null) }
+            try {
+                val answer = coach.adjust(s.plan, s.checkIn, s.note, s.weather, s.cloudAllowed)
+                prefs.edit().putString(key, JSONObject().put("type", answer.type.name).put("km", answer.km).put("reason", answer.reason)
+                    .put("source", answer.source).put("noteType", answer.noteType).toString()).apply()
+                _state.update { it.copy(result = answer, busy = false) }
+            } catch (e: CancellationException) {
+                if (e is TimeoutCancellationException) _state.update { it.copy(result = Planner.fallback(s.plan, s.checkIn, s.weather),
+                    busy = false, message = "AI timed out. This recommendation uses offline safety rules.") }
+                else throw e
+            }
+            catch (_: Exception) {
+                val message = when {
+                    !coach.configured -> "AI isn't configured yet. This recommendation uses offline safety rules."
+                    !s.cloudAllowed -> "On-device AI is unavailable. You can allow cloud AI in Connect, or use this safety-checked plan."
+                    else -> "AI is unavailable or its answer failed validation. This recommendation uses offline safety rules."
+                }
+                val fallback = Planner.fallback(s.plan, s.checkIn, s.weather)
+                val cautious = if (Regex("\\b(pain|ill|sick|fever|injur|chest)\\w*", RegexOption.IGNORE_CASE).containsMatchIn(s.note))
+                    Session(SessionType.REST, 0.0, "Your note mentions a possible illness or injury. Rest today; the offline planner can't assess this note.", "Safety rules") else fallback
+                _state.update { it.copy(result = cautious, busy = false, message = message) }
+            }
+        }
+    }
+}

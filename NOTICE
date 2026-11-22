@@ -1,0 +1,9 @@
+Pocket Pacer for Android
+Copyright 2026 Pocket Pacer contributors
+
+Derived from the Pocket Pacer product and web project:
+https://github.com/daaaaaavis/PocketPacer
+
+The anonymised demo dataset and Latvia-outline brand path are reused from
+that Apache-2.0-licensed project. Planning policies are ported to Kotlin.
+Android application code, build configuration and native interface are new.

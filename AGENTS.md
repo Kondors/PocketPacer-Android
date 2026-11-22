@@ -1,0 +1,27 @@
+# Pocket Pacer Android
+
+This directory is the independent native Android application. The original Vue website is in the sibling `Firebase hackathon/PocketPacer` project. Never modify or publish that repository as part of routine Android work.
+
+## Scope and decisions
+- Kotlin + Jetpack Compose; no website wrapper or WebView. Android API 26+, target/compile 37.
+- Preserve charcoal/zinc surfaces, lime `#C8F55A`, the original brand and Today / Data / Connect information architecture.
+- Demo-first, no account/watch required. Use the original anonymised version 1 dataset. Imports remain on-device and keep their real date anchor.
+- Plan first, model second, code-enforced limits last. Never increase the planned distance/intensity or exceed the weekly cap. Preserve sore/tired/recovery, completed-run, weather and time-of-day constraints.
+- Firebase AI Logic only; on-device first. Cloud requires explicit opt-in. Never label a deterministic fallback as AI. Read current official Android hybrid docs before changing SDK integration.
+- Debug App Check and production Play Integrity have separate source sets. Never commit Firebase configuration, debug tokens, signing keys or raw personal exports.
+- No direct Garmin/Strava integration, multi-week planning, watch sync or social features without a new request.
+- New GitHub repo: `Kondors/PocketPacer-Android`, private until owner chooses publication. Keep Kondors primary commit author and add `Co-authored-by: Codex <codex@openai.com>` for Codex commits.
+
+## Workflow
+Read this file, inspect Git status, preserve unrelated edits, and update `docs/worklog.md` after changes. Build with the wrapper. On this Windows machine Android Studio's JBR supplies JDK 25. Use `testDebugUnitTest`, `lintDebug` and (when a device is available) `connectedDebugAndroidTest` for relevant changes. Do not mark live AI verified without actual inference and App Check evidence.
+
+## Milestones
+- [x] Independent Android project, Gradle wrapper, Apache license and original design direction.
+- [x] Native Today, Data and Connect implementation with demo data and offline planning.
+- [x] Firebase hybrid integration, explicit cloud consent, validation, retry and safety fallback implemented.
+- [x] Debug/release APK build, 14 unit tests, lint and two emulator UI smoke tests verified.
+- [ ] Android Firebase app registered and App Check configured by the owner.
+- [ ] Actual cloud and Nano 4 on-device inference verified.
+- [ ] Source pushed to the separate GitHub repository.
+
+See README for current limitations and setup. Hackathon platform rules: the original project's `docs/hackathon-rules.md`; official rules govern. Do not represent an emulator demo as verified on-device AI.

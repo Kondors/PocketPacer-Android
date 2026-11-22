@@ -1,0 +1,6 @@
+# Register an Android app (not the existing web app) in pocketpacer-b4e48.
+# Package name: app.pocketpacer.android
+# Copy this file to firebase.properties; never commit the populated copy.
+projectId=pocketpacer-b4e48
+appId=
+apiKey=

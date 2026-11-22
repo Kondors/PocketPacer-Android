@@ -1,0 +1,19 @@
+# Android work log
+
+## 2026-11-22 — Native Android project
+
+Created the independent `Kondors/PocketPacer-Android` repository, initially private as in the original project's pre-submission policy. The original Vue repository remains unchanged, including its existing untracked `text.txt`.
+
+Implemented Kotlin/Jetpack Compose Today, Data and Connect screens. Kept the original charcoal/zinc and lime design, Latvia-outline asset, anonymised demo data, check-in choices, native training charts and one-day planning scope. Added Android navigation, file import, private local persistence, cloud consent, system insets and date refresh on resume.
+
+Ported calendar-week planning, personal HR zones, pace/HR regression, recovery statements, readiness limits, timing alternatives and post-generation caps. Completed-run state persists across slot changes; sore/poor recovery limits distance to half; tired excludes quality; storms force rest. The stated 22:00 demo bedtime excludes nearby quality sessions.
+
+Added Firebase AI Logic 18.2.0 with the native on-device SDK, `ONLY_ON_DEVICE` without consent and `PREFER_ON_DEVICE` after consent. The `PREVIEW` model category targets Nano 4 on supported/enrolled devices. Added model preparation, 60-second inference timeout, JSON validation with one retry, input-snapshot cache and honest safety-rule fallbacks. Debug App Check is isolated from production Play Integrity. Populated configuration, debug tokens, raw data and signing keys are excluded from Git.
+
+Open-Meteo integration uses the selected local workout instant converted to UTC, a user-selected city, 30-minute local cache and explicit unavailable/cache labels. City and raw activity records are excluded from model prompts.
+
+Build infrastructure: Gradle wrapper with distribution checksum, AGP 9.5.1, JDK 25, compile/target API 37 and minimum API 26. Added GitHub Actions for debug build, planner/data tests and lint, plus a debug APK artifact. Android 17 removed a reflected InputManager API used by stable Espresso, so only instrumentation-test dependencies use AndroidX Test preview releases.
+
+Validation: debug and minified release APKs build successfully. All 14 local planner/data tests pass, including real demo loading, imported-date aging, malformed exports, slot boundaries, completed runs, sore/tired/poor recovery, non-finite model distances, weekly limits, bedtime and thunderstorms. Android lint passes with 0 errors (dependency update / Kotlin style suggestions remain). Both native UI tests pass on the API 37 emulator: screen navigation and adjustment with an honest offline source label. Actual Open-Meteo forecast values appeared in the running native Today screen. The release APK is unsigned; distribution signing remains owner work.
+
+Owner setup remains: Firebase CLI has no authenticated account, so Android app registration and the Android-specific Firebase configuration are not provisioned. Live cloud inference and Nano 4 inference have not been verified. Physical supported hardware/enrollment, App Check setup, release signing and Play Integrity validation remain required. Direct Garmin account sync, configurable bedtime, saved-answer comparison and Firestore persistence remain outside this first Android implementation.

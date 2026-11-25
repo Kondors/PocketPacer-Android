@@ -17,10 +17,23 @@ class DeviceAiTest {
         assertTrue(config.maxOutputTokens!! >= 512)
     }
 
-    @Test fun consentStillPrefersTheStableDeviceModel() {
+    @Test fun fallbackUsesCloudOnlyOnceLocalHasFailed() {
         val config = AiCoach.onDeviceConfig(true)
         assertEquals(OnDeviceModelOption.STABLE, config.modelOption)
-        assertEquals(InferenceMode.PREFER_ON_DEVICE, config.mode)
+        assertEquals(InferenceMode.ONLY_IN_CLOUD, config.mode)
+    }
+
+    @Test fun localFailureOnlyFallsBackWithConsentAndNeverOnCancellation() = kotlinx.coroutines.runBlocking {
+        val failure = IllegalStateException("local")
+        var calls = 0
+        suspend fun cloud(): String { calls++; return "cloud" }
+        assertSame(failure, runCatching { localFirst(false, { throw failure }, ::cloud) }.exceptionOrNull())
+        assertEquals("local", localFirst(true, { "local" }, ::cloud))
+        val cancel = kotlinx.coroutines.CancellationException()
+        assertSame(cancel, runCatching { localFirst(true, { throw cancel }, ::cloud) }.exceptionOrNull())
+        assertEquals(0, calls)
+        assertEquals("cloud", localFirst(true, { throw failure }, ::cloud))
+        assertEquals(1, calls)
     }
 
     @Test fun wrappedAicoreErrorsGiveActionsWithoutLeakingMessages() {
@@ -42,6 +55,14 @@ class DeviceAiTest {
     @Test fun validationAndUnknownFailuresNeverEchoInputText() {
         assertTrue(DeviceAiDiagnostics.describe(IllegalArgumentException("PRIVATE_NOTE")).contains("RESPONSE_VALIDATION"))
         val diagnostic = DeviceAiDiagnostics.describe(IllegalStateException("PRIVATE_NOTE PRIVATE_TOKEN"))
+        assertTrue(diagnostic.contains("IllegalStateException"))
+        assertFalse(diagnostic.contains("PRIVATE_"))
+    }
+
+    @Test fun cloudDiagnosticsPreserveSafeValidationCodesAndHideMessages() {
+        val validation = DeviceAiDiagnostics.describeCloud(RecommendationValidationException("INVALID_NOTE_TYPE"))
+        assertTrue(validation.contains("INVALID_NOTE_TYPE"))
+        val diagnostic = DeviceAiDiagnostics.describeCloud(IllegalStateException("PRIVATE_NOTE PRIVATE_TOKEN"))
         assertTrue(diagnostic.contains("IllegalStateException"))
         assertFalse(diagnostic.contains("PRIVATE_"))
     }

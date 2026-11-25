@@ -2,6 +2,8 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
     id("com.google.gms.google-services") apply false
+    id("com.google.devtools.ksp")
+    id("org.jetbrains.kotlin.plugin.serialization")
 }
 
 // Keep demo builds and CI usable without committing the owner's Firebase configuration.
@@ -44,6 +46,8 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     implementation(platform("com.google.firebase:firebase-bom:35.2.0"))
     implementation("com.google.firebase:firebase-ai")
+    ksp("com.google.firebase:firebase-ai-ksp-processor:17.0.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.10.0")
     implementation("com.google.firebase:firebase-ai-ondevice:16.0.0-beta08")
     // Same version brought by the on-device SDK; expose typed AICore error codes to diagnostics.
     implementation("com.google.mlkit:genai-common:1.0.0-beta5")

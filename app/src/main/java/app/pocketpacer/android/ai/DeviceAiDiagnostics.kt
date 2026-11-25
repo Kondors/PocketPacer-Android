@@ -4,7 +4,27 @@ import com.google.mlkit.genai.common.GenAiException
 
 /** Surface actionable SDK codes, never exception messages that may contain prompts or tokens. */
 object DeviceAiDiagnostics {
+    fun describeCloud(error: Throwable): String {
+        if (error is RecommendationValidationException) return describe(error)
+        if (error is CloudAppCheckFailure) {
+            val action = if (app.pocketpacer.android.BuildConfig.DEBUG)
+                "Check your connection and register this installation's debug token in Firebase App Check."
+            else "Check your connection and this app's Play Integrity registration."
+            return "Firebase App Check could not obtain a token. $action Diagnostic: APP_CHECK_TOKEN_FAILED."
+        }
+        if (error is com.google.firebase.ai.type.ServerException) {
+            val status = Regex("\\b(INVALID_ARGUMENT|PERMISSION_DENIED|UNAUTHENTICATED|RESOURCE_EXHAUSTED|NOT_FOUND|UNAVAILABLE|INTERNAL)\\b")
+                .find(error.message.orEmpty())?.value ?: "SERVER_ERROR"
+            return "The cloud AI service returned an error after the App Check token check. Diagnostic: $status."
+        }
+        val name = error.javaClass.simpleName.replace(Regex("[^A-Za-z0-9_]"), "").take(64).ifBlank { "UNKNOWN" }
+        return "AI could not complete the request with cloud fallback enabled. Check your connection and Firebase App Check setup, then retry. Diagnostic: $name."
+    }
+
     fun describe(error: Throwable): String {
+        if (error is LocalRecommendationTimeout) return "On-device AI timed out after 90 seconds. Keep Pocket Pacer open and retry."
+        if (error is RecommendationValidationException)
+            return "The AI answered, but its recommendation didn't pass the app's format or safety checks after a retry. Try again. Diagnostic: ${error.code}."
         val chain = generateSequence(error) { it.cause }.take(8).toList()
         val local = chain.filterIsInstance<GenAiException>().firstOrNull()
         if (local != null) return forCode(local.errorCode) + " Diagnostic: MLKIT_${local.errorCode}, AICORE_${local.aiCoreErrorCode}."

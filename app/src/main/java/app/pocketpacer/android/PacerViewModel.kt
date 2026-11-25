@@ -202,7 +202,7 @@ class PacerViewModel(application: Application) : AndroidViewModel(application) {
                 val message = when {
                     !coach.configured -> "AI isn't configured yet. This recommendation uses offline safety rules."
                     !s.cloudAllowed -> "${DeviceAiDiagnostics.describe(e)} This recommendation uses offline safety rules."
-                    else -> "AI is unavailable or its answer failed validation. This recommendation uses offline safety rules."
+                    else -> "${DeviceAiDiagnostics.describeCloud(e)} This recommendation uses offline safety rules."
                 }
                 val fallback = Planner.fallback(s.plan, s.checkIn, s.weather)
                 val cautious = if (Regex("\\b(pain|ill|sick|fever|injur|chest)\\w*", RegexOption.IGNORE_CASE).containsMatchIn(s.note))

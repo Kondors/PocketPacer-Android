@@ -26,7 +26,8 @@ Read this file, inspect Git status, preserve unrelated edits, and update `docs/w
 - [x] Android Firebase app registered and local Google Services configuration supplied.
 - [x] App Check debug token registered and validated against Firebase.
 - [x] Actual cloud inference verified through the native Android SDK on the API 37 emulator.
-- [ ] Nano 4 on-device inference verified on supported physical hardware.
+- [x] Owner verified a Today recommendation using on-device inference on a physical Pixel 11 Pro in airplane mode with cloud fallback off.
+- [ ] Confirm the exact Nano model version used on the Pixel.
 - [x] Garmin key import, website-equivalent anonymisation and native key-entry checks verified with synthetic responses (23 unit tests; emulator privacy check).
 - [ ] Live Garmin import verified by the owner using their own personal key.
 - [x] Source pushed to the separate GitHub repository.

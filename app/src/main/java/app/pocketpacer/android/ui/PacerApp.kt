@@ -1,6 +1,11 @@
 package app.pocketpacer.android.ui
 
 import androidx.compose.foundation.*
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -10,6 +15,7 @@ import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -27,6 +33,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -37,6 +45,7 @@ import app.pocketpacer.android.ai.RecommendationTone
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlinx.coroutines.delay
 
 private enum class Screen(val label: String, val icon: ImageVector) {
     TODAY("Today", Icons.Outlined.WbSunny), DATA("Data", Icons.Outlined.BarChart), CONNECT("Connect", Icons.Outlined.Link)
@@ -46,6 +55,11 @@ private enum class Screen(val label: String, val icon: ImageVector) {
 fun PacerApp(state: PacerState, vm: PacerViewModel) {
     var screenName by rememberSaveable { mutableStateOf(Screen.TODAY.name) }
     val screen = Screen.valueOf(screenName)
+    val screenState = rememberSaveableStateHolder()
+    if (!state.setupComplete) {
+        FirstLaunchSetup(state, vm)
+        return
+    }
     Scaffold(containerColor = Background, bottomBar = {
         NavigationBar(containerColor = Background, tonalElevation = 0.dp) {
             Screen.entries.forEach { item ->
@@ -58,36 +72,168 @@ fun PacerApp(state: PacerState, vm: PacerViewModel) {
     }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Image(painterResource(R.drawable.ic_pacer), null, Modifier.size(36.dp))
+                Image(painterResource(R.drawable.ic_header_logo), null, Modifier.width(36.dp).height(25.dp))
                 Spacer(Modifier.width(8.dp))
                 Text("Pocket Pacer", fontSize = 19.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 Badge(if (!state.imported) "DEMO" else if (state.importLabel == "Garmin") "GARMIN" else "LOCAL DATA", Lime)
                 var optionsOpen by remember { mutableStateOf(false) }
                 Box {
                     IconButton(onClick = { optionsOpen = true }) { Icon(Icons.Outlined.Tune, contentDescription = "AI recommendation options") }
-                    DropdownMenu(expanded = optionsOpen, onDismissRequest = { optionsOpen = false }) {
-                        Text("AI recommendation tone", modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp), fontWeight = FontWeight.SemiBold)
+                    DropdownMenu(expanded = optionsOpen, onDismissRequest = { optionsOpen = false },
+                        modifier = Modifier.width(240.dp),
+                        shape = RoundedCornerShape(18.dp), containerColor = Surface) {
+                        Text("RECOMMENDATION TONE", modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 10.dp),
+                            fontSize = 10.sp, letterSpacing = 1.sp, color = Muted, fontWeight = FontWeight.Bold)
                         RecommendationTone.entries.forEach { tone ->
-                            DropdownMenuItem(text = { Text(tone.label) }, onClick = { vm.tone(tone); optionsOpen = false },
-                                leadingIcon = { if (state.tone == tone) Icon(Icons.Outlined.Check, contentDescription = "Selected") })
+                            val selected = state.tone == tone
+                            DropdownMenuItem(
+                                text = { Text(tone.label, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                    color = if (selected) Lime else Ink, fontSize = 14.sp) },
+                                onClick = { vm.tone(tone); optionsOpen = false },
+                                modifier = Modifier.padding(horizontal = 8.dp).clip(RoundedCornerShape(10.dp))
+                                    .background(if (selected) Lime.copy(alpha = .1f) else Color.Transparent),
+                                trailingIcon = { if (selected) Icon(Icons.Outlined.Check, contentDescription = "Selected", tint = Lime) })
                         }
-                        Text("Used for the next AI recommendation.", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
                     }
                 }
             }
-            when (screen) {
-                Screen.TODAY -> Today(state, vm)
-                Screen.DATA -> Data(state)
-                Screen.CONNECT -> Connect(state, vm)
+            Crossfade(targetState = screen, animationSpec = tween(durationMillis = 220), label = "Screen transition",
+                modifier = Modifier.weight(1f)) { visibleScreen ->
+                screenState.SaveableStateProvider(visibleScreen.name) {
+                    when (visibleScreen) {
+                        Screen.TODAY -> Today(state, vm)
+                        Screen.DATA -> Data(state)
+                        Screen.CONNECT -> Connect(state, vm)
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
+private fun FirstLaunchSetup(s: PacerState, vm: PacerViewModel) {
+    var step by rememberSaveable { mutableStateOf(0) }
+    var garminKey by remember { mutableStateOf("") }
+    var importing by rememberSaveable { mutableStateOf(false) }
+    var welcomeVisible by remember { mutableStateOf(false) }
+    val uriHandler = LocalUriHandler.current
+    LaunchedEffect(s.imported, s.garminBusy, importing) {
+        if (importing && s.imported && !s.garminBusy) {
+            importing = false
+            step = 1
+        }
+    }
+    LaunchedEffect(step) {
+        if (step == 2) {
+            welcomeVisible = true
+            delay(1100)
+            vm.completeSetup()
+        }
+    }
+    if (step == 2) {
+        Surface(modifier = Modifier.fillMaxSize(), color = Background) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                AnimatedVisibility(welcomeVisible, enter = fadeIn(tween(500)) + scaleIn(tween(500), initialScale = .9f)) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Image(painterResource(R.drawable.ic_header_logo), null, Modifier.width(100.dp).height(69.dp))
+                        Text("Welcome to Pocket Pacer", fontSize = 24.sp, fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(top = 24.dp))
+                        Text("Find your pace.", color = Muted, modifier = Modifier.padding(top = 8.dp))
+                    }
+                }
+            }
+        }
+        return
+    }
+    Surface(modifier = Modifier.fillMaxSize(), color = Background) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+            verticalArrangement = Arrangement.Center) {
+            Panel {
+                if (step == 0) {
+                    Text("Welcome to Pocket Pacer", fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                    Text("Choose your training data to get started.", color = Muted, modifier = Modifier.padding(top = 12.dp))
+                    Button(onClick = { vm.demo(); step = 1 }, enabled = !s.garminBusy,
+                        modifier = Modifier.fillMaxWidth().padding(top = 20.dp)) { Text("Try with demo data") }
+                    HorizontalDivider(Modifier.padding(vertical = 16.dp), color = Border)
+                    Text("Import from Garmin", fontWeight = FontWeight.SemiBold)
+                    Text("Your key is used only for this import. Personal fields are removed on this device before saving.",
+                        color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
+                    OutlinedTextField(value = garminKey, onValueChange = { garminKey = it.take(4096) },
+                        label = { Text("Garmin personal API key") }, singleLine = true,
+                        enabled = !s.garminBusy, visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
+                        modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
+                    Button(onClick = {
+                        val key = garminKey.trim()
+                        garminKey = ""
+                        importing = true
+                        vm.connectGarmin(key)
+                    }, enabled = garminKey.isNotBlank() && !s.garminBusy, modifier = Modifier.fillMaxWidth()) {
+                        Text(if (s.garminBusy) "Importing…" else "Import Garmin data")
+                    }
+                    if (s.garminBusy) TextButton(onClick = { importing = false; vm.cancelGarmin() }) { Text("Cancel import") }
+                    s.garminFeedback?.let { Text(it, color = Muted, fontSize = 12.sp) }
+                    TextButton(onClick = { uriHandler.openUri("https://connect.garmin.com/app/settings/personalApiToken") }) {
+                        Text("Create a Garmin personal key")
+                    }
+                    Text("Not affiliated with or endorsed by Garmin.", color = Muted, fontSize = 11.sp)
+                } else {
+                    Text("Choose your recommendation", fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                    Text(if (s.setupChecked || s.preparingDevice) s.deviceStatus else "Check this device to find the best recommendation option.",
+                        color = Muted, modifier = Modifier.padding(top = 12.dp))
+                    FilledTonalButton(onClick = vm::checkSetupOptions, enabled = !s.preparingDevice,
+                        colors = ButtonDefaults.filledTonalButtonColors(containerColor = Color(0xFF283021), contentColor = Lime),
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                        Text(if (s.preparingDevice) "Preparing model…" else "Check / download on-device model")
+                    }
+                    if (!s.setupChecked) {
+                        Text("This checks the local model and, if needed, Firebase cloud access. No training data is sent during the check.",
+                            color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
+                    } else {
+                    SetupChoice(highlighted = s.setupLocalReady,
+                        onClick = { vm.recommendationMode(false, false); step = 2 },
+                        modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
+                        Text("Use Local AI")
+                    }
+                    SetupChoice(highlighted = !s.setupLocalReady && s.setupCloudReady,
+                        onClick = { vm.recommendationMode(false, true); step = 2 }, modifier = Modifier.fillMaxWidth()) {
+                        Text("Allow Cloud AI fallback")
+                    }
+                    Text("Local AI is tried first. If needed, a summary of training, recovery, check-in, weather and your optional note is sent to Firebase. Cloud testing requires an authorized device.",
+                        color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                    SetupChoice(highlighted = !s.setupLocalReady && !s.setupCloudReady,
+                        onClick = { vm.recommendationMode(true, false); step = 2 }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
+                        Text("Use logic-based fallback")
+                    }
+                    Text("Uses the offline planner without AI.", color = Muted, fontSize = 12.sp)
+                    Text("You can change this choice in Connect.", color = Muted, fontSize = 12.sp,
+                        modifier = Modifier.padding(top = 8.dp))
+                    }
+                    TextButton(onClick = { step = 0 }, enabled = !s.preparingDevice) { Text("Back") }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SetupChoice(highlighted: Boolean, onClick: () -> Unit, modifier: Modifier, content: @Composable RowScope.() -> Unit) {
+    Button(onClick = onClick, modifier = modifier,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = if (highlighted) Lime else Color(0xFF283021),
+            contentColor = if (highlighted) Background else Ink),
+        border = if (highlighted) null else BorderStroke(1.dp, Lime.copy(alpha = .5f)),
+        content = content)
+}
+
+@Composable
 private fun Today(s: PacerState, vm: PacerViewModel) {
-    var consentDialog by rememberSaveable { mutableStateOf(false) }
-    var consentExplained by rememberSaveable { mutableStateOf(false) }
+    var failureDialog by remember { mutableStateOf(false) }
+    val aiFailed = s.result?.source == "Safety rules" && s.message != null && !s.busy
+    LaunchedEffect(s.result, s.message, s.busy) {
+        failureDialog = aiFailed
+    }
     LazyColumn(Modifier.fillMaxSize().testTag("today-list"), contentPadding = PaddingValues(start = 22.dp, end = 22.dp, top = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         item {
             Eyebrow(s.date.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.ENGLISH)).uppercase())
@@ -137,7 +283,7 @@ private fun Today(s: PacerState, vm: PacerViewModel) {
                     placeholder = { Text("Anything else? Short on time, heavy legs…", fontSize = 13.sp) },
                     label = { Text("Optional note") }, minLines = 2, maxLines = 4, shape = RoundedCornerShape(12.dp))
                 Button(onClick = {
-                    if (!s.cloudAllowed && !consentExplained) consentDialog = true else vm.adjust(s.result != null)
+                    vm.adjust(s.result != null)
                 }, modifier = Modifier.fillMaxWidth().padding(top = 16.dp).height(54.dp), enabled = !s.busy && !s.weatherLoading && !s.garminBusy && !s.preparingDevice,
                     shape = RoundedCornerShape(14.dp)) {
                     if (s.busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = Background)
@@ -145,15 +291,31 @@ private fun Today(s: PacerState, vm: PacerViewModel) {
                     Spacer(Modifier.width(9.dp))
                     Text(if (s.busy) "Finding your balance…" else if (s.result != null) "Regenerate recommendation" else "Adjust today's run", fontWeight = FontWeight.Bold)
                 }
-                Text(if (s.cloudAllowed) "On-device first · cloud fallback allowed" else "Private by default · cloud AI is off",
+                Text(if (s.logicOnly) "Logic-based fallback · no AI" else if (s.cloudAllowed) "On-device first · cloud fallback allowed" else "Private by default · cloud AI is off",
                     color = Muted, fontSize = 11.sp, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 10.dp))
             }
         }
-        s.message?.let { message -> item { Notice(message) } }
+        s.message?.let { message -> item {
+            if (aiFailed) {
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Amber.copy(alpha = .12f))
+                    .padding(18.dp).semantics { liveRegion = LiveRegionMode.Polite }) {
+                    Text(if (s.aiResponseRejected) "AI response could not be used" else "AI is not available",
+                        fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Amber)
+                    Text(aiAvailabilitySummary(s.cloudAllowed, s.aiResponseRejected), modifier = Modifier.padding(top = 8.dp), fontWeight = FontWeight.SemiBold)
+                    Text(aiFailureReason(message), modifier = Modifier.padding(top = 8.dp), fontSize = 14.sp, lineHeight = 21.sp)
+                    Text("The recommendation below uses offline safety rules.", color = Amber,
+                        modifier = Modifier.padding(top = 10.dp), fontWeight = FontWeight.SemiBold)
+                    TextButton(onClick = { failureDialog = true }) { Text("View details / retry") }
+                }
+            } else Notice(message)
+        } }
         s.result?.let { result -> item {
             Panel(accent = true) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Eyebrow("YOUR ADJUSTED SESSION", Lime); Badge(result.source.uppercase(), Lime)
+                    Box(Modifier.weight(1f).padding(end = 8.dp)) {
+                        Eyebrow(if (aiFailed) "YOUR OFFLINE SESSION" else "YOUR ADJUSTED SESSION", if (aiFailed) Amber else Lime)
+                    }
+                    RecommendationSource(result.source, s.resultCached, if (aiFailed) Amber else Lime)
                 }
                 Text(result.type.label, fontSize = 26.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 15.dp))
                 if (result.km > 0) Text("${decimal(result.km)} km", color = Lime, fontSize = 34.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp))
@@ -168,10 +330,51 @@ private fun Today(s: PacerState, vm: PacerViewModel) {
                 modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
         }
     }
-    if (consentDialog) AlertDialog(onDismissRequest = { consentDialog = false }, title = { Text("Your run. Your choice.") },
-        text = { Text("Pocket Pacer tries on-device AI first. If it isn't available, cloud AI can use a summary of your training, recovery, check-in and optional note. Raw activities and location are never sent to the model.\n\nYou can change this in Connect at any time.") },
-        confirmButton = { TextButton(onClick = { consentDialog = false; consentExplained = true; vm.cloud(true); vm.adjust() }) { Text("Allow cloud fallback") } },
-        dismissButton = { TextButton(onClick = { consentDialog = false; consentExplained = true; vm.adjust() }) { Text("Keep it on-device") } })
+    if (failureDialog && aiFailed) AiUnavailableDialog(s.message, s.cloudAllowed, s.aiResponseRejected,
+        onRetry = { failureDialog = false; vm.adjust(regenerate = true) },
+        onDismiss = { failureDialog = false })
+}
+
+@Composable
+internal fun RecommendationSource(source: String, cached: Boolean, color: Color) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (cached) Text("Cached", fontSize = 10.sp, color = Muted)
+        Badge(source.uppercase(), color)
+    }
+}
+
+private fun aiFailureReason(message: String) = message.substringBefore(" Diagnostic:")
+    .removeSuffix(" This recommendation uses offline safety rules.").trim()
+
+private fun aiAvailabilitySummary(cloudAllowed: Boolean, responseRejected: Boolean = false) = if (responseRejected)
+    "AI responded, but the recommendation could not be validated."
+else if (cloudAllowed)
+    "Local AI and Cloud AI are currently unavailable on this device."
+else "Local AI is currently unavailable on this device. Cloud AI is turned off."
+
+@Composable
+internal fun AiUnavailableDialog(message: String, cloudAllowed: Boolean, responseRejected: Boolean = false, onRetry: () -> Unit, onDismiss: () -> Unit) {
+    var details by remember { mutableStateOf(false) }
+    AlertDialog(onDismissRequest = onDismiss,
+        icon = { Icon(Icons.Outlined.WarningAmber, contentDescription = null, tint = Amber) },
+        title = { Text(if (responseRejected) "AI response could not be used" else "AI is not available") },
+        text = {
+            Column {
+                Text(aiAvailabilitySummary(cloudAllowed, responseRejected), fontWeight = FontWeight.SemiBold)
+                Text(aiFailureReason(message), modifier = Modifier.padding(top = 12.dp))
+                Text("You can use a logic-based fallback recommendation.", fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(top = 14.dp))
+                if (message.contains("Diagnostic:")) {
+                    TextButton(onClick = { details = !details }, modifier = Modifier.align(Alignment.End)) {
+                        Text(if (details) "Hide details" else "Show details")
+                    }
+                    if (details) Text(message.substringAfter("Diagnostic:").substringBefore(" This recommendation"),
+                        fontSize = 12.sp, color = Muted)
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onRetry) { Text("Retry AI") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Use logic-based fallback") } })
 }
 
 @Composable
@@ -318,9 +521,17 @@ private fun Connect(s: PacerState, vm: PacerViewModel) {
                 color = Muted, fontSize = 10.sp, lineHeight = 16.sp)
         } }
         item { Panel {
+            Eyebrow("AI & PRIVACY")
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) { Eyebrow("AI & PRIVACY"); Text("Allow cloud fallback", fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 9.dp)) }
+                Text("Allow cloud fallback", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).padding(end = 12.dp))
                 Switch(checked = s.cloudAllowed, onCheckedChange = vm::cloud)
+            }
+            Text(if (s.logicOnly) "Current mode: logic-based fallback" else if (s.cloudAllowed) "Current mode: Local AI with Cloud AI fallback" else "Current mode: Local AI",
+                fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 10.dp))
+            if (s.logicOnly) OutlinedButton(onClick = { vm.recommendationMode(false, false) }, modifier = Modifier.fillMaxWidth()) {
+                Text("Use Local AI")
+            } else OutlinedButton(onClick = { vm.recommendationMode(true, false) }, modifier = Modifier.fillMaxWidth()) {
+                Text("Use logic-based fallback")
             }
             Text("On-device AI comes first. When enabled, Firebase AI Logic can send summarised training, recovery, check-in and your optional note to cloud AI if needed. Raw watch data and location never go to the model.", color = Muted, fontSize = 13.sp, lineHeight = 20.sp, modifier = Modifier.padding(top = 10.dp))
             Text("If AI is unavailable, you'll see a clearly labelled safety-rules recommendation. Cloud consent is saved on this device.", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 10.dp))

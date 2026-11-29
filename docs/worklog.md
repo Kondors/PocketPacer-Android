@@ -89,3 +89,41 @@ The owner reported ML Kit code -110 on the phone and a generic failure with clou
 The Pixel's menu test used a one-word response while Today required structured object generation. Local recommendations now use Firebase text generation, check the actual source, validate JSON and run the planner's safety checks. The menu test uses the same request and parser with a fixed rest-day example. Cloud consent allows an explicit cloud-only attempt after local failure, with a separate timeout and App Check token diagnostic. The debug build, unit tests, lint and connected tests passed, including a live App Check exchange and cloud recommendation on the API 37 emulator. One demo-only smoke test skipped. The Pixel was not connected and the meanings of its earlier SDK errors remain unconfirmed.
 
 On November 25, the owner confirmed that Today generated an **On-device AI** recommendation on their Pixel 11 Pro with airplane mode enabled and cloud fallback disabled. The owner also reported successful cloud recommendations. The exact on-device model version was not recorded.
+
+## 2026-11-29 — Recommendation tone labels
+Renamed the four labels to Supportive, Matter-of-fact, Firm and Cheeky (Explicit), retaining the saved enum identifiers. Updated the existing tone-menu test. Debug build, unit tests, lint and connected emulator tests passed.
+
+## 2026-11-29 — Visible AI failure
+When recommendation generation fails, Today now opens an AI-unavailable dialog with the existing safe failure reason, retry and offline actions. Diagnostic codes are expandable. A persistent warning and offline-session heading identify the safety-rules result after dismissal. Other notices retain their existing presentation. Added a UI regression test for reason, fallback explanation, diagnostic disclosure and retry. Debug build, unit tests, lint and connected emulator tests passed.
+
+Manually tested the latest APK on emulator-5554 with airplane mode enabled and Wi-Fi/mobile data disabled. Regenerate triggered the AI-unavailable dialog automatically. Verified offline-rules explanation, expandable details (SDK UnknownException) and persistent warning after choosing the offline recommendation. The user-facing reason remains generic for this SDK error. Restored original airplane mode off, Wi-Fi on and mobile data on. No inference success was claimed for this offline test.
+
+The AI-unavailable dialog and persistent banner now explicitly say Local AI and Cloud AI are currently unavailable on this device. When cloud consent is off they state that Cloud AI is turned off. The existing safe reason remains visible. Renamed the acceptance action to Use logic-based fallback. Debug build, unit tests, lint and emulator tests passed, including both cloud-consent message variants.
+
+Right-aligned Show details / Hide details with the dialog actions below. Debug assembly, unit tests, lint and emulator tests passed.
+
+## 2026-11-29 — First-launch setup
+Added a first-launch data choice for demo data or Garmin personal-key import, followed by a non-downloading stable model availability check and a choice of Local AI, local-first Cloud AI fallback with explicit data disclosure, or logic-based fallback. The logic-only mode directly uses the planner without invoking AI and can be changed in Connect. Existing installations with preferences retain their setup and cloud choice; incomplete new setup remains incomplete across restart. Updated the recommendation cache key to include the selected mode. Debug build, unit tests, lint and connected emulator tests passed. The existing emulator retained its prior data, so a clean-install onboarding walkthrough and live Garmin import remain unverified.
+
+## 2026-11-29 — Cloud retry and App Check
+Reproduced Retry AI on the online emulator. The real Firebase connection test failed at App Check with HTTP 403, including when forcing refresh, so cloud inference could not run. Preserved the underlying exception internally and added a safe rejection-specific diagnostic without exposing server messages or credentials. Verified the rejection message with a real emulator request. Debug build, unit tests, lint and ordinary emulator tests pass. Live cloud inference remains blocked on App Check authorization. After instrumentation tests, the emulator displayed demo data rather than its earlier Garmin label; the earlier imported state was not preserved.
+
+## 2026-11-29 — Local AI distance validation
+Owner reported DISTANCE_OUT_OF_RANGE on Pixel with Tired selected. The SDK returned a response but it failed distance validation twice; the exact returned distance was not logged. Removed a fixed example that could conflict with actual limits and made the retry state the precise allowed range and rest distance. The validator and planner safety limits are unchanged. The UI now distinguishes a rejected AI response from model unavailability. Added range-feedback and dialog regression tests. Debug build, unit tests, lint and targeted emulator UI tests passed. Physical Pixel inference for this change remains unverified.
+
+## 2026-11-29 — Cached recommendation indicator
+Added a small Cached label beside the original inference source when an accepted recommendation is restored from local cache. Fresh AI responses and logic-based fallbacks do not receive the label. The indicator remains correct during regeneration. Debug build, unit tests, lint and targeted emulator UI test passed.
+
+## 2026-11-29 — Launcher icon
+Added an Android adaptive launcher icon with a black background and the centered lime Latvia-outline logo. The in-app brand drawable stays separate. Verified the updated icon on the emulator launcher and passed debug assembly, unit tests, lint and the targeted emulator test. The Pixel launcher adds its own prediction ring around suggested icons.
+
+## 2026-11-29 — Header logo alignment
+Added a transparent header-specific outline with its original proportions and centered it vertically beside the app name. Verified the header on the emulator and passed debug build, unit tests, lint and targeted emulator tests.
+
+## 2026-11-29 — Navigation and tone menu polish
+Refined the tone menu with consistent spacing and a highlighted selected option. Added a short crossfade between Today, Data and Connect while retaining saveable screen state. Moved the AI & Privacy heading above the cloud fallback row so the label and switch align. Debug build, unit tests, lint and targeted emulator navigation/tone tests passed. Checked the tone menu visually on the emulator.
+
+## 2026-11-29 — Guided setup readiness and welcome
+Made Garmin import a filled button when a nonblank key is entered. Setup initially shows only the device preparation/check action. After it completes, the model status selects Local AI highlighting, otherwise App Check token acquisition selects cloud highlighting, otherwise logic fallback highlighting. The check sends no training data. Choosing a mode plays a brief fade/scale logo welcome before marking setup complete and opening Today. Debug build, unit tests, lint and targeted emulator checks passed. The new clean-install flow has not been walked through on the existing emulator because its saved installation was retained; physical readiness and live Garmin import remain unverified.
+
+Updated enabled setup recommendation choices to green-tinted filled buttons with lime outlines, keeping the recommended choice solid lime. The model-check button now uses a filled tonal treatment. Debug build, unit tests, lint and targeted emulator test passed.

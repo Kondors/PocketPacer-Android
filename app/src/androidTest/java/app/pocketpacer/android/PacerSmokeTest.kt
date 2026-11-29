@@ -12,12 +12,12 @@ class PacerSmokeTest {
 
     @Test fun toneSelectionPersistsAcrossActivityRecreation() {
         compose.onNodeWithContentDescription("AI recommendation options").performClick()
-        compose.onNodeWithText("Strict").performClick()
+        compose.onNodeWithText("Firm").performClick()
         compose.activityRule.scenario.recreate()
         compose.onNodeWithContentDescription("AI recommendation options").performClick()
-        compose.onNodeWithText("Strict").assertIsDisplayed()
+        compose.onNodeWithText("Firm").assertIsDisplayed()
         compose.onNodeWithContentDescription("Selected").assertExists()
-        compose.onNodeWithText("Neutral").performClick()
+        compose.onNodeWithText("Matter-of-fact").performClick()
     }
 
     @Test fun navigateNativeScreens() {

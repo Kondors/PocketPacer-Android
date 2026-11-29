@@ -7,6 +7,16 @@ object DeviceAiDiagnostics {
     fun describeCloud(error: Throwable): String {
         if (error is RecommendationValidationException) return describe(error)
         if (error is CloudAppCheckFailure) {
+            val rejected = generateSequence(error.cause) { it.cause }.take(8).any {
+                it is com.google.firebase.FirebaseException &&
+                    Regex("\\bcode:\\s*403\\b").containsMatchIn(it.message.orEmpty())
+            }
+            if (rejected) {
+                val action = if (app.pocketpacer.android.BuildConfig.DEBUG)
+                    "Ask the demo team to register this installation's debug token in the correct Firebase project."
+                else "Check this app's Firebase App Check registration."
+                return "Firebase rejected this device's App Check request. $action Diagnostic: APP_CHECK_REJECTED_403."
+            }
             val action = if (app.pocketpacer.android.BuildConfig.DEBUG)
                 "Check your connection and register this installation's debug token in Firebase App Check."
             else "Check your connection and this app's Play Integrity registration."

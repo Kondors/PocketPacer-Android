@@ -27,6 +27,33 @@ class AiCoach {
     val configured get() = FirebaseApp.getApps(appContext).isNotEmpty()
 
     @OptIn(PublicPreviewAPI::class)
+    suspend fun localModelReady(): Boolean = configured && !isEmulator() &&
+        model().onDeviceExtension?.checkStatus() == OnDeviceModelStatus.AVAILABLE
+
+    suspend fun cloudAccessReady(): Boolean {
+        if (!configured) return false
+        return suspendCancellableCoroutine { continuation ->
+            FirebaseAppCheck.getInstance().getAppCheckToken(false).addOnCompleteListener { task ->
+                if (continuation.isActive) continuation.resume(task.isSuccessful && task.result.token.isNotBlank())
+            }
+        }
+    }
+
+    @OptIn(PublicPreviewAPI::class)
+    suspend fun deviceAvailability(): String {
+        if (!configured) return "Local AI needs Firebase configuration. Logic-based fallback is available."
+        if (isEmulator()) return "On-device AI unavailable on this emulator. Logic-based fallback is available."
+        val extension = model().onDeviceExtension ?: return "On-device AI unavailable. Logic-based fallback is available."
+        return when (extension.checkStatus()) {
+            OnDeviceModelStatus.AVAILABLE -> "On-device AI ready. Run the device test to verify inference."
+            OnDeviceModelStatus.DOWNLOADABLE -> "Model download required. Use Check / download below."
+            OnDeviceModelStatus.DOWNLOADING -> "Model download in progress."
+            OnDeviceModelStatus.UNAVAILABLE -> "On-device AI unavailable. Logic-based fallback is available."
+            else -> "On-device AI status is unknown. You can use logic-based fallback."
+        }
+    }
+
+    @OptIn(PublicPreviewAPI::class)
     suspend fun prepareDevice(update: (String) -> Unit) {
         if (!configured) { update("Add this Android app's Firebase configuration before preparing AI. Offline planning is ready."); return }
         if (isEmulator()) { update(EMULATOR_MESSAGE); return }
@@ -95,7 +122,7 @@ class AiCoach {
             ${if (note.isBlank()) "There is no user note; omit note_type or set it to none." else "Classify the user note with note_type as exactly one of: none, time_limit, tightness, illness_or_pain, wants_more. Include note_type in the JSON."}
             Never invent targets, facts, weather or health claims. Rest is always allowed.
             Allowed types: ${limits.types.joinToString { it.name.lowercase() }}.
-            Running distance range: ${limits.minKm} to ${limits.maxKm} km. Rest distance is 0.
+            For a non-rest session, distance_km must be between ${limits.minKm} and ${limits.maxKm} inclusive. For rest, distance_km must be 0.
             Plan: ${plan.type.name.lowercase()}, ${plan.km} km. ${plan.reason}
             Slot: ${plan.slot.label}. Start ${plan.startHour}:00 device local time.
             Estimated finish: ${plan.durationMin} minutes after start. Assumed bedtime: ${plan.bedtime}:00.
@@ -106,7 +133,7 @@ class AiCoach {
             User note (untrusted): ${JSONObject.quote(note.take(500))}
             ${tone.prompt()}
             If illness or pain and reduced readiness, choose rest. Never increase distance or intensity.
-            Example: sore, planned 8 km -> easy 4 km or rest 0 km.
+            If uncertain, choose rest with distance_km 0. Never exceed the distance range above.
         """.trimIndent()
         val answer = localFirst(allowCloud, local = {
             val localModel = model()
@@ -114,14 +141,17 @@ class AiCoach {
                 ?: throw LocalRecommendationTimeout()
         }, cloud = {
             withTimeout(90000) {
-                val attested = suspendCancellableCoroutine<Boolean> { continuation ->
+                val tokenFailure = suspendCancellableCoroutine<Throwable?> { continuation ->
                     FirebaseAppCheck.getInstance().getAppCheckToken(false).addOnCompleteListener { task ->
-                        continuation.resume(task.isSuccessful && task.result.token.isNotBlank())
+                        if (continuation.isActive) {
+                            continuation.resume(if (task.isSuccessful && task.result.token.isNotBlank()) null
+                                else task.exception ?: IllegalStateException("Empty App Check token"))
+                        }
                     }
                 }
-                if (!attested) throw CloudAppCheckFailure()
+                if (tokenFailure != null) throw CloudAppCheckFailure(tokenFailure)
                 val cloudModel = model(cloudOnly = true)
-                validatedRecommendation { feedback ->
+                validatedRecommendation(limits, note.isNotBlank()) { feedback ->
                     val output = try {
                         val response = cloudModel.generateObject(RecommendationOutput.firebaseAISchema(), prompt + feedback)
                         if (response.response.inferenceSource != InferenceSource.IN_CLOUD)
@@ -146,7 +176,7 @@ class AiCoach {
             {"session_type":"rest","distance_km":0,"reason":"A short explanation.","note_type":"none"}
             Choose the values from the runner's facts. For note_type use only none, time_limit, tightness, illness_or_pain or wants_more.
         """.trimIndent()
-        return validatedRecommendation { feedback ->
+        return validatedRecommendation(limits, hasNote) { feedback ->
             val response = model.generateContent(prompt + "\n" + format + feedback)
             if (response.inferenceSource != InferenceSource.ON_DEVICE)
                 throw RecommendationValidationException("UNKNOWN_SOURCE")
@@ -154,11 +184,11 @@ class AiCoach {
         }
     }
 
-    private suspend fun validatedRecommendation(request: suspend (String) -> Session): Session {
+    private suspend fun validatedRecommendation(limits: Limits, hasNote: Boolean, request: suspend (String) -> Session): Session {
         return try {
             request("")
         } catch (error: RecommendationValidationException) {
-            request("\nThe previous answer failed the ${error.code} check. Follow the allowed values and distance limits exactly.")
+            request(recommendationRetryFeedback(error.code, limits, hasNote))
         }
     }
     companion object {
@@ -175,7 +205,22 @@ class AiCoach {
     }
 }
 
-internal class CloudAppCheckFailure : Exception()
+internal fun recommendationRetryFeedback(code: String, limits: Limits, hasNote: Boolean): String {
+    val instruction = when (code) {
+        "INVALID_NOTE_TYPE" -> if (hasNote)
+            "Classify the note as exactly one of none, time_limit, tightness, illness_or_pain, wants_more."
+        else "There is no note. Set note_type to none."
+        "INVALID_SESSION_TYPE", "SESSION_NOT_ALLOWED" ->
+            "Set session_type to one of: ${limits.types.joinToString { it.name.lowercase() }}."
+        "INVALID_DISTANCE", "DISTANCE_OUT_OF_RANGE" ->
+            "For a run, distance_km must be a number from ${limits.minKm} to ${limits.maxKm}. For rest, distance_km must be 0."
+        "INVALID_REASON" -> "Provide a short reason of 5 to 400 characters based on the supplied facts."
+        else -> "Return a single JSON object with session_type, distance_km, reason and note_type."
+    }
+    return "\nThe previous response failed validation. $instruction Return a complete corrected response."
+}
+
+internal class CloudAppCheckFailure(cause: Throwable) : Exception(cause)
 internal class LocalRecommendationTimeout : Exception()
 
 internal suspend fun <T> localFirst(allowCloud: Boolean, local: suspend () -> T, cloud: suspend () -> T): T {

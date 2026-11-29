@@ -38,4 +38,14 @@ class RecommendationParserTest {
         val valid = "{\"session_type\":\"easy\",\"distance_km\":4,\"reason\":\"Keep the run easy.\",\"note_type\":\"illness_or_pain\"}"
         assertEquals("illness_or_pain", RecommendationParser.parse(valid, "On-device AI", limits, hasNote = true).noteType)
     }
+
+    @Test fun retryFeedbackUsesActualAllowedDistancesAndTypes() {
+        val distance = recommendationRetryFeedback("DISTANCE_OUT_OF_RANGE", limits, false)
+        assertTrue(distance.contains("3.0 to 6.0"))
+        assertTrue(distance.contains("rest, distance_km must be 0"))
+        val types = recommendationRetryFeedback("SESSION_NOT_ALLOWED", limits, true)
+        assertTrue(types.contains("easy"))
+        assertFalse(types.contains("tempo"))
+        assertTrue(recommendationRetryFeedback("INVALID_NOTE_TYPE", limits, true).contains("illness_or_pain"))
+    }
 }

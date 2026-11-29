@@ -2,7 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
     <application android:name=".PacerApplication" android:allowBackup="false" android:dataExtractionRules="@xml/data_extraction_rules"
-        android:label="Pocket Pacer" android:icon="@drawable/ic_pacer"
+        android:label="Pocket Pacer" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher"
         android:supportsRtl="true" android:theme="@style/Theme.PocketPacer"
         android:usesCleartextTraffic="false">
         <activity android:name=".MainActivity" android:exported="true">

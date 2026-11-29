@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import app.pocketpacer.android.ai.AiCoach
 import app.pocketpacer.android.ai.DeviceAiDiagnostics
 import app.pocketpacer.android.ai.RecommendationTone
+import app.pocketpacer.android.ai.RecommendationValidationException
 import app.pocketpacer.android.data.*
 import app.pocketpacer.android.plan.*
 import kotlinx.coroutines.*
@@ -26,7 +27,10 @@ data class PacerState(val data: TrainingData, val plan: Plan, val slot: Slot,
     val deviceStatus: String = "Check availability on this device.", val preparingDevice: Boolean = false,
     val importLabel: String = "Imported JSON", val garminBusy: Boolean = false,
     val garminProgress: GarminProgress? = null, val garminFeedback: String? = null,
-    val tone: RecommendationTone = RecommendationTone.NEUTRAL)
+    val tone: RecommendationTone = RecommendationTone.NEUTRAL,
+    val setupComplete: Boolean = false, val logicOnly: Boolean = false, val aiResponseRejected: Boolean = false,
+    val resultCached: Boolean = false,
+    val setupChecked: Boolean = false, val setupLocalReady: Boolean = false, val setupCloudReady: Boolean = false)
 
 class PacerViewModel(application: Application) : AndroidViewModel(application) {
     private val prefs = application.getSharedPreferences("pocket-pacer", 0)
@@ -40,7 +44,9 @@ class PacerViewModel(application: Application) : AndroidViewModel(application) {
         city = City(prefs.getString("city", "Amsterdam")!!, prefs.getFloat("lat", 52.3676f).toDouble(), prefs.getFloat("lon", 4.9041f).toDouble()),
         cloudAllowed = prefs.getBoolean("cloud", false), imported = prefs.contains("import"),
         importLabel = prefs.getString("importLabel", "Imported JSON") ?: "Imported JSON",
-        tone = runCatching { RecommendationTone.valueOf(prefs.getString("aiTone", "NEUTRAL")!!) }.getOrDefault(RecommendationTone.NEUTRAL)))
+        tone = runCatching { RecommendationTone.valueOf(prefs.getString("aiTone", "NEUTRAL")!!) }.getOrDefault(RecommendationTone.NEUTRAL),
+        setupComplete = prefs.getBoolean("setupComplete", prefs.all.isNotEmpty()),
+        logicOnly = prefs.getBoolean("logicOnly", false)))
     val state = _state.asStateFlow()
     private val weatherRepository = WeatherRepository(prefs)
     private val coach = AiCoach()
@@ -49,9 +55,75 @@ class PacerViewModel(application: Application) : AndroidViewModel(application) {
     private var searchRequest: Job? = null
     private var garminRequest: Job? = null
     private var garminImportVersion = 0
-    init { AiCoach.appContext = application; refreshWeather() }
+    init {
+        AiCoach.appContext = application
+        if (!prefs.contains("setupComplete")) {
+            prefs.edit().putBoolean("setupComplete", _state.value.setupComplete).apply()
+        }
+        refreshWeather()
+    }
 
-    private fun invalidate() { request?.cancel(); _state.update { it.copy(result = null, busy = false, message = null) } }
+    fun checkSetupOptions() {
+        if (_state.value.preparingDevice) return
+        viewModelScope.launch {
+            _state.update { it.copy(preparingDevice = true, setupChecked = false, setupLocalReady = false, setupCloudReady = false) }
+            var localReady = false
+            var cloudReady = false
+            try {
+                withTimeout(300000) {
+                    coach.prepareDevice { message -> _state.update { it.copy(deviceStatus = message) } }
+                    localReady = coach.localModelReady()
+                }
+            } catch (e: CancellationException) {
+                if (e !is TimeoutCancellationException) throw e
+                _state.update { it.copy(deviceStatus = "Local model preparation timed out.") }
+            } catch (e: Exception) {
+                _state.update { it.copy(deviceStatus = DeviceAiDiagnostics.describe(e)) }
+            }
+            try {
+                if (!localReady) {
+                    _state.update { it.copy(deviceStatus = it.deviceStatus + "\nChecking Cloud AI access…") }
+                    cloudReady = withTimeoutOrNull(15000) { coach.cloudAccessReady() } == true
+                }
+                _state.update { it.copy(setupChecked = true, setupLocalReady = localReady, setupCloudReady = cloudReady,
+                    deviceStatus = when {
+                        localReady -> "Local AI model is ready on this device."
+                        cloudReady -> "Local AI is unavailable. Cloud AI access is authorized."
+                        else -> "Local AI is unavailable or not ready, and Cloud AI access could not be verified. You can use logic-based fallback."
+                    }) }
+            } finally {
+                _state.update { it.copy(preparingDevice = false) }
+            }
+        }
+    }
+
+    fun checkAvailability() {
+        viewModelScope.launch {
+            _state.update { it.copy(deviceStatus = "Checking on-device AI…") }
+            try {
+                val status = withTimeout(15000) { coach.deviceAvailability() }
+                _state.update { it.copy(deviceStatus = status) }
+            } catch (e: CancellationException) {
+                if (e is TimeoutCancellationException) _state.update { it.copy(deviceStatus = "On-device AI check timed out. Try again or use logic-based fallback.") }
+                else throw e
+            } catch (e: Exception) {
+                _state.update { it.copy(deviceStatus = DeviceAiDiagnostics.describe(e)) }
+            }
+        }
+    }
+
+    fun recommendationMode(logic: Boolean, cloud: Boolean) {
+        invalidate()
+        prefs.edit().putBoolean("logicOnly", logic).putBoolean("cloud", cloud).apply()
+        _state.update { it.copy(logicOnly = logic, cloudAllowed = cloud) }
+    }
+
+    fun completeSetup() {
+        prefs.edit().putBoolean("setupComplete", true).apply()
+        _state.update { it.copy(setupComplete = true) }
+    }
+
+    private fun invalidate() { request?.cancel(); _state.update { it.copy(result = null, resultCached = false, busy = false, message = null) } }
     fun chooseSlot(slot: Slot) {
         invalidate()
         _state.update { it.copy(slot = slot, plan = Planner.plan(it.data, it.date, slot)) }
@@ -66,7 +138,7 @@ class PacerViewModel(application: Application) : AndroidViewModel(application) {
         prefs.edit().putString("note:${_state.value.date}", value.take(500)).apply()
     }
     fun cloud(allowed: Boolean) {
-        invalidate(); prefs.edit().putBoolean("cloud", allowed).apply(); _state.update { it.copy(cloudAllowed = allowed) }
+        recommendationMode(logic = false, cloud = allowed)
     }
     fun tone(value: RecommendationTone) {
         if (_state.value.tone == value) return
@@ -176,25 +248,30 @@ class PacerViewModel(application: Application) : AndroidViewModel(application) {
         _state.update { it.copy(data = data, imported = false, plan = Planner.plan(data, it.date, it.slot)) }; refreshWeather()
     }
     private fun cacheKey(s: PacerState): String {
-        val input = "${Planner.POLICY_VERSION}|${AiCoach.CACHE_VERSION}|${s.date}|${s.plan}|${s.checkIn}|${s.note}|${s.weather?.copy(fetchedAt = 0)}|${s.cloudAllowed}|${s.tone.name}"
+        val input = "${Planner.POLICY_VERSION}|${AiCoach.CACHE_VERSION}|${s.date}|${s.plan}|${s.checkIn}|${s.note}|${s.weather?.copy(fetchedAt = 0)}|${s.cloudAllowed}|${s.logicOnly}|${s.tone.name}"
         return "answer:" + MessageDigest.getInstance("SHA-256").digest(input.toByteArray()).joinToString("") { "%02x".format(it) }
     }
     fun adjust(regenerate: Boolean = false) {
         if (_state.value.busy || _state.value.weatherLoading || _state.value.garminBusy || _state.value.preparingDevice) return
         request = viewModelScope.launch {
             val s = _state.value; val key = cacheKey(s)
+            if (s.logicOnly) {
+                val fallback = cautiousFallback(s)
+                _state.update { it.copy(result = fallback, resultCached = false, message = null, busy = false) }
+                return@launch
+            }
             val cached = if (regenerate) null else prefs.getString(key, null)?.let { runCatching {
                 val o = JSONObject(it); Session(SessionType.valueOf(o.getString("type")), o.getDouble("km"), o.getString("reason"), o.getString("source"), o.optString("noteType", "none"))
             }.getOrNull() }
-            if (cached != null) { _state.update { it.copy(result = Planner.enforce(s.plan, cached, s.checkIn, s.weather)) }; return@launch }
-            _state.update { it.copy(busy = true, message = null) }
+            if (cached != null) { _state.update { it.copy(result = Planner.enforce(s.plan, cached, s.checkIn, s.weather), resultCached = true, message = null) }; return@launch }
+            _state.update { it.copy(busy = true, message = null, aiResponseRejected = false) }
             try {
                 val answer = coach.adjust(s.plan, s.checkIn, s.note, s.weather, s.cloudAllowed, s.tone)
                 prefs.edit().putString(key, JSONObject().put("type", answer.type.name).put("km", answer.km).put("reason", answer.reason)
                     .put("source", answer.source).put("noteType", answer.noteType).toString()).apply()
-                _state.update { it.copy(result = answer, busy = false) }
+                _state.update { it.copy(result = answer, resultCached = false, busy = false) }
             } catch (e: CancellationException) {
-                if (e is TimeoutCancellationException) _state.update { it.copy(result = Planner.fallback(s.plan, s.checkIn, s.weather),
+                if (e is TimeoutCancellationException) _state.update { it.copy(result = Planner.fallback(s.plan, s.checkIn, s.weather), resultCached = false,
                     busy = false, message = "AI timed out. This recommendation uses offline safety rules.") }
                 else throw e
             }
@@ -204,12 +281,17 @@ class PacerViewModel(application: Application) : AndroidViewModel(application) {
                     !s.cloudAllowed -> "${DeviceAiDiagnostics.describe(e)} This recommendation uses offline safety rules."
                     else -> "${DeviceAiDiagnostics.describeCloud(e)} This recommendation uses offline safety rules."
                 }
-                val fallback = Planner.fallback(s.plan, s.checkIn, s.weather)
-                val cautious = if (Regex("\\b(pain|ill|sick|fever|injur|chest)\\w*", RegexOption.IGNORE_CASE).containsMatchIn(s.note))
-                    Session(SessionType.REST, 0.0, "Your note mentions a possible illness or injury. Rest today; the offline planner can't assess this note.", "Safety rules") else fallback
-                _state.update { it.copy(result = cautious, busy = false, message = message,
+                val cautious = cautiousFallback(s)
+                _state.update { it.copy(result = cautious, resultCached = false, busy = false, message = message,
+                    aiResponseRejected = e is RecommendationValidationException,
                     deviceStatus = if (!s.cloudAllowed) DeviceAiDiagnostics.describe(e) else it.deviceStatus) }
             }
         }
+    }
+
+    private fun cautiousFallback(s: PacerState): Session {
+        val fallback = Planner.fallback(s.plan, s.checkIn, s.weather)
+        return if (Regex("\\b(pain|ill|sick|fever|injur|chest)\\w*", RegexOption.IGNORE_CASE).containsMatchIn(s.note))
+            Session(SessionType.REST, 0.0, "Your note mentions a possible illness or injury. Rest today; the offline planner can't assess this note.", "Safety rules") else fallback
     }
 }

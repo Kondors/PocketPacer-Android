@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.pocketpacer.android.ai.AiCoach
+import app.pocketpacer.android.ai.checkSetupAiOptions
 import app.pocketpacer.android.ai.DeviceAiDiagnostics
 import app.pocketpacer.android.ai.RecommendationTone
 import app.pocketpacer.android.ai.RecommendationValidationException
@@ -67,29 +68,25 @@ class PacerViewModel(application: Application) : AndroidViewModel(application) {
         if (_state.value.preparingDevice) return
         viewModelScope.launch {
             _state.update { it.copy(preparingDevice = true, setupChecked = false, setupLocalReady = false, setupCloudReady = false) }
-            var localReady = false
-            var cloudReady = false
             try {
-                withTimeout(300000) {
-                    coach.prepareDevice { message -> _state.update { it.copy(deviceStatus = message) } }
-                    localReady = coach.localModelReady()
-                }
-            } catch (e: CancellationException) {
-                if (e !is TimeoutCancellationException) throw e
-                _state.update { it.copy(deviceStatus = "Local model preparation timed out.") }
-            } catch (e: Exception) {
-                _state.update { it.copy(deviceStatus = DeviceAiDiagnostics.describe(e)) }
-            }
-            try {
-                if (!localReady) {
-                    _state.update { it.copy(deviceStatus = it.deviceStatus + "\nChecking Cloud AI access…") }
-                    cloudReady = withTimeoutOrNull(15000) { coach.cloudAccessReady() } == true
-                }
-                _state.update { it.copy(setupChecked = true, setupLocalReady = localReady, setupCloudReady = cloudReady,
+                val options = checkSetupAiOptions(verifyLocalInference = {
+                    withTimeout(300000) {
+                        coach.prepareDevice { message -> _state.update { it.copy(deviceStatus = message) } }
+                    }
+                    // ONLY_ON_DEVICE and actual ON_DEVICE response, not just AVAILABLE status.
+                    withTimeout(90000) {
+                        coach.testDevice { message -> _state.update { it.copy(deviceStatus = message) } }
+                    }
+                }, verifyCloudAccess = {
+                    _state.update { it.copy(deviceStatus = "Checking Cloud AI access… This can take up to a minute on a new installation.") }
+                    withTimeout(60000) { coach.cloudAccessReady() }
+                })
+                _state.update { it.copy(setupChecked = true, setupLocalReady = options.localReady, setupCloudReady = options.cloudReady,
                     deviceStatus = when {
-                        localReady -> "Local AI model is ready on this device."
-                        cloudReady -> "Local AI is unavailable. Cloud AI access is authorized."
-                        else -> "Local AI is unavailable or not ready, and Cloud AI access could not be verified. You can use logic-based fallback."
+                        options.localReady && options.cloudReady -> "Local AI passed an on-device test. Cloud AI access is also authorized."
+                        options.localReady -> "Local AI passed an on-device test. Cloud AI access could not be verified."
+                        options.cloudReady -> "Local AI could not be verified on this device. Cloud AI access is authorized."
+                        else -> "Local AI could not be verified, and Cloud AI access could not be verified. Use logic-based fallback or check again when online."
                     }) }
             } finally {
                 _state.update { it.copy(preparingDevice = false) }
@@ -116,6 +113,13 @@ class PacerViewModel(application: Application) : AndroidViewModel(application) {
         invalidate()
         prefs.edit().putBoolean("logicOnly", logic).putBoolean("cloud", cloud).apply()
         _state.update { it.copy(logicOnly = logic, cloudAllowed = cloud) }
+    }
+
+    fun selectSetupMode(logic: Boolean, cloud: Boolean): Boolean {
+        val s = _state.value
+        if (!s.setupChecked || s.preparingDevice || (!logic && !cloud && !s.setupLocalReady)) return false
+        recommendationMode(logic, cloud)
+        return true
     }
 
     fun completeSetup() {

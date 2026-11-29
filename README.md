@@ -49,12 +49,14 @@ Reference conversion and request-flow tests use synthetic fixtures; live Garmin 
 
 The unconfigured app is intentionally usable. AI actions then return a clearly labelled **Safety rules** result, never a simulated AI response. Actual local and cloud inference still require owner setup and device validation.
 
+First-launch setup prepares the stable local model and runs a fixed-prompt, local-only inference test before enabling **Use Local AI**. Model presence alone is insufficient. Cloud App Check access is checked independently, even if local inference succeeds, with up to 60 seconds for a new installation's verification. A successful App Check exchange authorizes access; it does not prove a cloud recommendation has succeeded. Selecting **Allow Cloud AI fallback** saves cloud consent immediately, using the same setting as Connect. If the initial cloud check fails, users can explicitly allow cloud for a later retry or choose logic-based fallback. No training data is sent by these setup checks.
+
 1. Sign in to the Firebase console and open the original `pocketpacer-b4e48` project (or your own project).
 2. Register a **new Android app**, package **`app.pocketpacer.android`**. Do not reuse the web app's Firebase application ID.
 3. Enable Firebase AI Logic with the Gemini Developer API backend. This app requests `gemini-3.5-flash-lite` for the cloud path.
 4. Download the Android app's `google-services.json` and place it at `app/google-services.json` (the app module root). Sync Gradle and rebuild. Google Services plugin 4.6.0 generates the Firebase resources from that file; Firebase initializes from those resources. The JSON is ignored by Git. Without it, the plugin is skipped and demo mode still builds. The earlier `firebase.properties` setup is no longer used.
 5. For development, run the debug app, find its `DebugAppCheckProvider` message in Logcat, and register that device's debug token in Firebase App Check. Do not commit the token.
-6. For release, configure **Play Integrity** in App Check and register the signing certificate. Only debug builds include the App Check debug provider; release uses Play Integrity.
+6. For release, create an Android-type **reCAPTCHA Enterprise** key restricted to `app.pocketpacer.android`, enable support for applications distributed outside Google Play when sharing APKs directly, register it for the Android app in Firebase App Check, and add `appCheck.recaptchaSiteKey=YOUR_ANDROID_SITE_KEY` to ignored `local.properties`. Release builds use the reCAPTCHA App Check provider (currently a Firebase preview feature). Debug builds use the separate debug provider. Rebuild and sign the release APK after configuring the key.
 7. On a supported physical device, open **Connect → Check / download on-device model**, then **Test on-device AI**. Keep Pocket Pacer open. The test uses the stable model and a fixed sample workout. It passes when Firebase reports on-device inference and the app validates the recommendation.
 8. With cloud fallback off, Today uses only the on-device model. With fallback enabled, a failed local recommendation can trigger a cloud-only attempt. Source badges reflect the inference source reported by Firebase.
 
@@ -68,15 +70,17 @@ On a Pixel, update Android AICore under **Settings → your Google profile → A
 
 ## Planning & privacy
 
+Release builds use Google's reCAPTCHA App Check SDK, which sends app/device verification information to Google to obtain tokens for protected Firebase access. This is separate from the training summaries sent to cloud AI with consent.
+
 History determines the base plan. The model chooses a session within code-generated limits; code always enforces the final distance and intensity. It cannot prescribe longer than planned or exceed the weekly cap. Sore or two recovery concerns allow only rest/easy at half distance; tired excludes tempo/strides. Already running today means rest across every slot. Hard sessions ending within four hours of the stated demo bedtime (22:00) are downgraded. Evening stays easy. Targets come from personal heart-rate zones, never the model. Duration uses a pace–heart-rate fit when enough history exists, otherwise a clearly approximate 6:30/km duration estimate.
 
 Training exports, notes, check-ins, preferences and accepted AI answers are stored in the app's private local storage. Android cloud backup and device transfer are excluded. Only summarised recovery statements, plan, check-in, optional note, timing assumptions and weather values go to AI. The model is not given the raw dataset, city name or coordinates. Anything typed in the optional note is included in the prompt, so avoid personal information there. City searches and forecast coordinates go to Open-Meteo. No analytics or background account sync is included.
 
 ## Remaining owner validation
 
-- The local Android registration, generated Firebase configuration, App Check debug token and real cloud recommendation were verified on the API 37 emulator on November 22, 2026. Other developers/devices still need their own ignored JSON configuration and registered debug token.
+- The local Android registration, generated Firebase configuration, App Check debug token and real cloud recommendation were verified on the API 37 emulator on November 22, 2026. Other debug installations need a registered debug token; configured release APKs use reCAPTCHA instead and do not require debug-token registration.
 - On November 25, 2026, the owner generated a Today recommendation labelled **On-device AI** on a physical Pixel 11 Pro with airplane mode on and cloud fallback off.
-- Validate release signing and Play Integrity before distribution.
+- Validate release signing, Android reCAPTCHA App Check and actual cloud inference on a physical device before distribution.
 - Verify a live Garmin personal-key import on your device. Configurable bedtime, saved-answer comparison, background/watch sync and Firestore persistence are not implemented. Provider names are plain text and imply no affiliation.
 - Repository starts private, matching the original project's pre-submission policy. Make it public with its Apache license before a hackathon submission, after reviewing the official rules.
 
@@ -97,7 +101,7 @@ Connected tests preserve app installations so a test run does not discard the de
 | `app/src/main/java/app/pocketpacer/android/data` | Training export parser and Open-Meteo client |
 | `app/src/main/java/app/pocketpacer/android/ai` | Firebase AI Logic inference and JSON validation |
 | `app/src/main/assets/demo.json` | Original anonymised demo data |
-| `app/src/debug`, `app/src/release` | Separate debug / Play Integrity App Check initialization |
+| `app/src/debug`, `app/src/release` | Separate debug / reCAPTCHA Enterprise App Check initialization |
 | `app/src/test`, `app/src/androidTest` | Planner tests and native UI smoke tests |
 
 ## License & attribution

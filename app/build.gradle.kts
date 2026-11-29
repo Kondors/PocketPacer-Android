@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
@@ -8,6 +10,13 @@ plugins {
 
 // Keep demo builds and CI usable without committing the owner's Firebase configuration.
 val firebaseConfigured = file("google-services.json").isFile
+val localConfig = Properties().apply {
+    rootProject.file("local.properties").takeIf { it.isFile }?.inputStream()?.use { load(it) }
+}
+val recaptchaSiteKey = localConfig.getProperty("appCheck.recaptchaSiteKey", "").trim()
+require(recaptchaSiteKey.isEmpty() || recaptchaSiteKey.matches(Regex("[A-Za-z0-9_-]{20,200}"))) {
+    "appCheck.recaptchaSiteKey must be a reCAPTCHA site key."
+}
 if (firebaseConfigured) {
     apply(plugin = "com.google.gms.google-services")
 }
@@ -19,10 +28,11 @@ android {
         applicationId = "app.pocketpacer.android"
         minSdk = 26
         targetSdk = 37
-        versionCode = 3
-        versionName = "0.2.1"
+        versionCode = 5
+        versionName = "0.2.3"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("boolean", "FIREBASE_CONFIGURED", firebaseConfigured.toString())
+        buildConfigField("String", "RECAPTCHA_SITE_KEY", "\"\"")
     }
     buildFeatures { compose = true; buildConfig = true }
     compileOptions {
@@ -30,7 +40,12 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     buildTypes {
-        release { isMinifyEnabled = true; isShrinkResources = true; proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro") }
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            buildConfigField("String", "RECAPTCHA_SITE_KEY", "\"${recaptchaSiteKey}\"")
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
     }
 }
 
@@ -51,7 +66,7 @@ dependencies {
     implementation("com.google.firebase:firebase-ai-ondevice:16.0.0-beta08")
     // Same version brought by the on-device SDK; expose typed AICore error codes to diagnostics.
     implementation("com.google.mlkit:genai-common:1.0.0-beta5")
-    implementation("com.google.firebase:firebase-appcheck-playintegrity")
+    releaseImplementation("com.google.firebase:firebase-appcheck-recaptcha")
     debugImplementation("com.google.firebase:firebase-appcheck-debug")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20250517")

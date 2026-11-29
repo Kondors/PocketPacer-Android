@@ -21,17 +21,15 @@ import com.google.firebase.ai.type.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeout
 import android.os.Build
+import app.pocketpacer.android.BuildConfig
 import org.json.JSONObject
 
 class AiCoach {
     val configured get() = FirebaseApp.getApps(appContext).isNotEmpty()
 
-    @OptIn(PublicPreviewAPI::class)
-    suspend fun localModelReady(): Boolean = configured && !isEmulator() &&
-        model().onDeviceExtension?.checkStatus() == OnDeviceModelStatus.AVAILABLE
-
     suspend fun cloudAccessReady(): Boolean {
         if (!configured) return false
+        if (!BuildConfig.DEBUG && BuildConfig.RECAPTCHA_SITE_KEY.isBlank()) return false
         return suspendCancellableCoroutine { continuation ->
             FirebaseAppCheck.getInstance().getAppCheckToken(false).addOnCompleteListener { task ->
                 if (continuation.isActive) continuation.resume(task.isSuccessful && task.result.token.isNotBlank())
@@ -82,15 +80,15 @@ class AiCoach {
     }
 
     @OptIn(PublicPreviewAPI::class)
-    suspend fun testDevice(update: (String) -> Unit) {
-        if (!configured) { update("Add the Android Firebase configuration before testing on-device AI."); return }
-        if (isEmulator()) { update(EMULATOR_MESSAGE); return }
+    suspend fun testDevice(update: (String) -> Unit): Boolean {
+        if (!configured) { update("Add the Android Firebase configuration before testing on-device AI."); return false }
+        if (isEmulator()) { update(EMULATOR_MESSAGE); return false }
         val local = model() // Always ONLY_ON_DEVICE, regardless of the cloud preference.
-        val extension = local.onDeviceExtension ?: run { update("The on-device SDK isn't available."); return }
+        val extension = local.onDeviceExtension ?: run { update("The on-device SDK isn't available."); return false }
         when (extension.checkStatus()) {
-            OnDeviceModelStatus.UNAVAILABLE -> { update(UNAVAILABLE_MESSAGE); return }
-            OnDeviceModelStatus.DOWNLOADABLE -> { update("The stable model needs a download. Tap Check / download on-device model first."); return }
-            OnDeviceModelStatus.DOWNLOADING -> { update("The stable model is downloading. Wait for it to finish, then retry."); return }
+            OnDeviceModelStatus.UNAVAILABLE -> { update(UNAVAILABLE_MESSAGE); return false }
+            OnDeviceModelStatus.DOWNLOADABLE -> { update("The stable model needs a download. Tap Check / download on-device model first."); return false }
+            OnDeviceModelStatus.DOWNLOADING -> { update("The stable model is downloading. Wait for it to finish, then retry."); return false }
             OnDeviceModelStatus.AVAILABLE -> Unit
         }
         update("Running a small on-device test. Keep Pocket Pacer open; the first start can take about a minute.")
@@ -101,6 +99,7 @@ class AiCoach {
         val name = runCatching { extension.getModelName() }.getOrNull()
             ?.takeIf { it.matches(Regex("[A-Za-z0-9._ -]{1,80}")) } ?: "AICore model"
         update("On-device test passed · $name (stable). No training data or cloud request was used.")
+        return true
     }
 
     private fun isEmulator() = Build.HARDWARE in setOf("goldfish", "ranchu") || Build.MODEL.startsWith("sdk_gphone")
@@ -141,6 +140,7 @@ class AiCoach {
                 ?: throw LocalRecommendationTimeout()
         }, cloud = {
             withTimeout(90000) {
+                if (!BuildConfig.DEBUG && BuildConfig.RECAPTCHA_SITE_KEY.isBlank()) throw CloudAppCheckConfigurationMissing()
                 val tokenFailure = suspendCancellableCoroutine<Throwable?> { continuation ->
                     FirebaseAppCheck.getInstance().getAppCheckToken(false).addOnCompleteListener { task ->
                         if (continuation.isActive) {
@@ -221,6 +221,7 @@ internal fun recommendationRetryFeedback(code: String, limits: Limits, hasNote: 
 }
 
 internal class CloudAppCheckFailure(cause: Throwable) : Exception(cause)
+internal class CloudAppCheckConfigurationMissing : Exception()
 internal class LocalRecommendationTimeout : Exception()
 
 internal suspend fun <T> localFirst(allowCloud: Boolean, local: suspend () -> T, cloud: suspend () -> T): T {

@@ -5,6 +5,8 @@ import com.google.mlkit.genai.common.GenAiException
 /** Surface actionable SDK codes, never exception messages that may contain prompts or tokens. */
 object DeviceAiDiagnostics {
     fun describeCloud(error: Throwable): String {
+        if (error is CloudAppCheckConfigurationMissing)
+            return "This build is missing its reCAPTCHA App Check configuration. Ask the demo team for an updated APK. Diagnostic: APP_CHECK_NOT_CONFIGURED."
         if (error is RecommendationValidationException) return describe(error)
         if (error is CloudAppCheckFailure) {
             val rejected = generateSequence(error.cause) { it.cause }.take(8).any {
@@ -19,7 +21,7 @@ object DeviceAiDiagnostics {
             }
             val action = if (app.pocketpacer.android.BuildConfig.DEBUG)
                 "Check your connection and register this installation's debug token in Firebase App Check."
-            else "Check your connection and this app's Play Integrity registration."
+            else "Check your connection and this app's Android reCAPTCHA App Check registration."
             return "Firebase App Check could not obtain a token. $action Diagnostic: APP_CHECK_TOKEN_FAILED."
         }
         if (error is com.google.firebase.ai.type.ServerException) {

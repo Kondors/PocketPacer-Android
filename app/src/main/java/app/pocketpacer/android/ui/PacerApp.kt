@@ -185,30 +185,15 @@ private fun FirstLaunchSetup(s: PacerState, vm: PacerViewModel) {
                     FilledTonalButton(onClick = vm::checkSetupOptions, enabled = !s.preparingDevice,
                         colors = ButtonDefaults.filledTonalButtonColors(containerColor = Color(0xFF283021), contentColor = Lime),
                         modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                        Text(if (s.preparingDevice) "Preparing model…" else "Check / download on-device model")
+                        Text(if (s.preparingDevice) "Checking AI options…" else "Check / download on-device model")
                     }
                     if (!s.setupChecked) {
-                        Text("This checks the local model and, if needed, Firebase cloud access. No training data is sent during the check.",
+                        Text("This tests local inference and checks Firebase cloud access separately. No training data is sent during the check.",
                             color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
                     } else {
-                    SetupChoice(highlighted = s.setupLocalReady,
-                        onClick = { vm.recommendationMode(false, false); step = 2 },
-                        modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
-                        Text("Use Local AI")
-                    }
-                    SetupChoice(highlighted = !s.setupLocalReady && s.setupCloudReady,
-                        onClick = { vm.recommendationMode(false, true); step = 2 }, modifier = Modifier.fillMaxWidth()) {
-                        Text("Allow Cloud AI fallback")
-                    }
-                    Text("Local AI is tried first. If needed, a summary of training, recovery, check-in, weather and your optional note is sent to Firebase. Cloud testing requires an authorized device.",
-                        color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
-                    SetupChoice(highlighted = !s.setupLocalReady && !s.setupCloudReady,
-                        onClick = { vm.recommendationMode(true, false); step = 2 }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
-                        Text("Use logic-based fallback")
-                    }
-                    Text("Uses the offline planner without AI.", color = Muted, fontSize = 12.sp)
-                    Text("You can change this choice in Connect.", color = Muted, fontSize = 12.sp,
-                        modifier = Modifier.padding(top = 8.dp))
+                        SetupRecommendationChoices(s.setupLocalReady, s.setupCloudReady) { logic, cloud ->
+                            if (vm.selectSetupMode(logic, cloud)) step = 2
+                        }
                     }
                     TextButton(onClick = { step = 0 }, enabled = !s.preparingDevice) { Text("Back") }
                 }
@@ -218,8 +203,31 @@ private fun FirstLaunchSetup(s: PacerState, vm: PacerViewModel) {
 }
 
 @Composable
-private fun SetupChoice(highlighted: Boolean, onClick: () -> Unit, modifier: Modifier, content: @Composable RowScope.() -> Unit) {
-    Button(onClick = onClick, modifier = modifier,
+internal fun SetupRecommendationChoices(localReady: Boolean, cloudReady: Boolean, onModeSelected: (Boolean, Boolean) -> Unit) {
+    SetupChoice(highlighted = localReady, enabled = localReady,
+        onClick = { onModeSelected(false, false) }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
+        Text("Use Local AI")
+    }
+    if (!localReady) Text("Local AI did not pass the device test. Choose cloud or logic-based fallback.", color = Muted, fontSize = 12.sp)
+    SetupChoice(highlighted = !localReady && cloudReady,
+        onClick = { onModeSelected(false, true) }, modifier = Modifier.fillMaxWidth()) {
+        Text("Allow Cloud AI fallback")
+    }
+    Text("Local AI is tried first. If needed, a summary of training, recovery, check-in, weather and your optional note is sent to Firebase. Cloud access uses reCAPTCHA verification and needs internet.",
+        color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+    if (!cloudReady) Text("Cloud access is not verified yet. You can still allow it and retry when your connection is ready.", color = Muted, fontSize = 12.sp)
+    SetupChoice(highlighted = !localReady && !cloudReady,
+        onClick = { onModeSelected(true, false) }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
+        Text("Use logic-based fallback")
+    }
+    Text("Uses the offline planner without AI.", color = Muted, fontSize = 12.sp)
+    Text("You can change this choice in Connect.", color = Muted, fontSize = 12.sp,
+        modifier = Modifier.padding(top = 8.dp))
+}
+
+@Composable
+private fun SetupChoice(highlighted: Boolean, onClick: () -> Unit, modifier: Modifier, enabled: Boolean = true, content: @Composable RowScope.() -> Unit) {
+    Button(onClick = onClick, modifier = modifier, enabled = enabled,
         colors = ButtonDefaults.buttonColors(
             containerColor = if (highlighted) Lime else Color(0xFF283021),
             contentColor = if (highlighted) Background else Ink),

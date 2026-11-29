@@ -1,8 +1,11 @@
 package app.pocketpacer.android
 
 import com.google.firebase.appcheck.FirebaseAppCheck
-import com.google.firebase.appcheck.playintegrity.PlayIntegrityAppCheckProviderFactory
+import com.google.firebase.appcheck.recaptcha.RecaptchaAppCheckProviderFactory
 
 fun configureAppCheck() {
-    FirebaseAppCheck.getInstance().installAppCheckProviderFactory(PlayIntegrityAppCheckProviderFactory.getInstance())
+    if (BuildConfig.RECAPTCHA_SITE_KEY.isNotBlank()) {
+        FirebaseAppCheck.getInstance().installAppCheckProviderFactory(
+            RecaptchaAppCheckProviderFactory.getInstance(BuildConfig.RECAPTCHA_SITE_KEY))
+    }
 }

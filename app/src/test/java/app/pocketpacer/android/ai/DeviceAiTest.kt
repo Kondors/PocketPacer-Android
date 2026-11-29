@@ -66,4 +66,10 @@ class DeviceAiTest {
         assertTrue(diagnostic.contains("IllegalStateException"))
         assertFalse(diagnostic.contains("PRIVATE_"))
     }
+
+    @Test fun missingReleaseSiteKeyHasAnActionableDiagnostic() {
+        val diagnostic = DeviceAiDiagnostics.describeCloud(CloudAppCheckConfigurationMissing())
+        assertTrue(diagnostic.contains("APP_CHECK_NOT_CONFIGURED"))
+        assertTrue(diagnostic.contains("updated APK"))
+    }
 }

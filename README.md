@@ -24,10 +24,10 @@ The Gradle wrapper is included; a global Gradle install is unnecessary. The buil
 
 ## What's included
 
-- **Today:** planned session from actual demo history; morning/midday/evening alternatives; sleep, HRV and resting HR; Great/OK/Tired/Sore check-in and optional note; a separate adjusted-session card with its true source.
+- **Today:** planned session from anonymised demo history with altered health values; morning/midday/evening alternatives; sleep, HRV and resting HR; Great/OK/Tired/Sore check-in and optional note; a separate adjusted-session card with its true source.
 - **Data:** weekly distance, sleep and training load charts; recent activities; recovery values and concerns. Calendar weeks and rolling windows are explicitly labelled. Missing recovery values stay missing.
 - **Connect:** Garmin personal API key import, switch back to demo, cloud opt-in, stable on-device model availability/download and a local-only diagnostic test, plus weather city search. No device location permission.
-- **Offline planning:** the same anonymised 12-week dataset as the web app, with relative dates mapped to today. Imports are anchored to their export date, so old sleep/HRV never becomes "last night".
+- **Offline planning:** the same anonymised 12-week dataset with altered health values as the web app, with relative dates mapped to today. Imports are anchored to their export date, so old sleep/HRV never becomes "last night".
 - **Native AI integration:** Firebase AI Logic, on-device first, optional cloud fallback, structured JSON validation, one retry and post-generation limits. Result caching uses the full input snapshot, slot, weather, consent and policy version.
 - **Open-Meteo weather:** forecast for the chosen workout hour, fetched in UTC; 30-minute local cache. Unavailable forecasts are clearly labelled. Weather warnings enter the model's limits and context; thunderstorms force rest.
 

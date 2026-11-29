@@ -469,7 +469,7 @@ private fun Data(s: PacerState) {
             if (p.concerns.isNotEmpty()) item { Panel { Eyebrow("RECOVERY CONCERNS", Amber); p.concerns.forEach { Text(it, color = Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 12.dp)) } } }
             item { Panel { Eyebrow("IN CONTEXT"); p.normal.forEach { Text(it, color = Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 12.dp)) }; if (p.normal.isEmpty()) Text("No current recovery signals available.", color = Muted) } }
         }
-        item { Text(if (s.imported) "${s.importLabel} · stored on this device" else "Anonymised demo data · real training, no personal details", color = Muted, fontSize = 11.sp) }
+        item { Text(if (s.imported) "${s.importLabel} · stored on this device" else "Anonymised demo data · health values altered", color = Muted, fontSize = 11.sp) }
     }
 }
 
@@ -484,7 +484,7 @@ private fun Connect(s: PacerState, vm: PacerViewModel) {
         item { Panel(accent = !s.imported) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Icon(Icons.Outlined.DirectionsRun, null, tint = Lime); Badge(if (s.imported) "AVAILABLE" else "ACTIVE", Lime) }
             Text("Explore with demo data", fontSize = 21.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 15.dp))
-            Text("12 weeks of anonymised training, sleep and recovery. No account or watch needed.", color = Muted, fontSize = 13.sp, lineHeight = 20.sp, modifier = Modifier.padding(top = 8.dp))
+            Text("12 weeks of anonymised training, sleep and recovery with altered health values. No account or watch needed.", color = Muted, fontSize = 13.sp, lineHeight = 20.sp, modifier = Modifier.padding(top = 8.dp))
             if (s.imported) OutlinedButton(onClick = vm::demo, modifier = Modifier.padding(top = 12.dp)) { Text("Switch to demo data") }
         } }
         item { Panel(accent = s.imported && s.importLabel == "Garmin") {

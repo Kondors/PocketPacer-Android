@@ -9,6 +9,9 @@ import java.time.LocalDate
 
 class TrainingDataTest {
     private val json = File("src/main/assets/demo.json").readText()
+    @Test fun bundledDemoDeclaresAlteredHealthValues() {
+        assertTrue(JSONObject(json).getString("note").contains("Values altered from real data"))
+    }
     @Test fun bundledDemoLoadsAndPlansAllSlots() {
         val data = TrainingData.parse(json)
         assertEquals(34, data.activities.size)

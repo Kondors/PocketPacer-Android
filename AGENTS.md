@@ -5,7 +5,7 @@ This directory is the independent native Android application. The original Vue w
 ## Scope and decisions
 - Kotlin + Jetpack Compose; no website wrapper or WebView. Android API 26+, target/compile 37.
 - Preserve charcoal/zinc surfaces, lime `#C8F55A`, the original brand and Today / Data / Connect information architecture.
-- Demo-first, no account/watch required. Use the original anonymised version 1 dataset. Imports remain on-device and keep their real date anchor.
+- Demo-first, no account/watch required. Use the web project's anonymised version 1 dataset with altered health values. Imports remain on-device and keep their real date anchor.
 - Plan first, model second, code-enforced limits last. Never increase the planned distance/intensity or exceed the weekly cap. Preserve sore/tired/recovery, completed-run, weather and time-of-day constraints.
 - Firebase AI Logic only; on-device first. Cloud requires explicit opt-in. Never label a deterministic fallback as AI. Read current official Android hybrid docs before changing SDK integration.
 - On-device uses `STABLE` by default, never forced preview enrollment. The fixed-prompt device test must use `ONLY_ON_DEVICE` and verify the actual inference source. Surface safe SDK codes/actions, never raw error messages or user prompts. Allow 90 seconds for a cold model start.

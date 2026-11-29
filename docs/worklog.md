@@ -130,3 +130,5 @@ Updated enabled setup recommendation choices to green-tinted filled buttons with
 
 ## 2026-11-29 — Public demo privacy preparation
 Re-synced the website checkout to its rewritten main after backing up local work privately. Android now bundles the identical altered demo dataset from the web project, declares the alteration in NOTICE and demo copy, and tests for the alteration marker. Removed the old tracked screenshot because it contained original health-derived targets; it will also be removed from past commits. Ignored locally generated release files. Debug build, unit tests, lint and targeted emulator test passed. Preparing a fresh-clone rewrite of the demo asset and commit email metadata before publication. Local history backups and older APKs remain private and must not be distributed.
+
+The whole-history max-HR check also matched an invented Garmin fixture. Changed that fixture's maximum and expected converted value together so the check is unambiguous. Unit tests and lint pass with the updated fixture.

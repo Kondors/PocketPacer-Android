@@ -80,11 +80,16 @@ fun PacerApp(state: PacerState, vm: PacerViewModel) {
                 Box {
                     IconButton(onClick = { optionsOpen = true }) { Icon(Icons.Outlined.Tune, contentDescription = "AI recommendation options") }
                     DropdownMenu(expanded = optionsOpen, onDismissRequest = { optionsOpen = false },
-                        modifier = Modifier.width(240.dp),
+                        modifier = Modifier.width(320.dp).heightIn(max = 580.dp),
                         shape = RoundedCornerShape(18.dp), containerColor = Surface) {
+                        var tonesExpanded by remember { mutableStateOf(false) }
                         Text("RECOMMENDATION TONE", modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 10.dp),
                             fontSize = 10.sp, letterSpacing = 1.sp, color = Muted, fontWeight = FontWeight.Bold)
-                        RecommendationTone.entries.forEach { tone ->
+                        OutlinedButton(onClick = { tonesExpanded = !tonesExpanded }, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag("tone-selector")) {
+                            Text(state.tone.label, modifier = Modifier.weight(1f), color = Ink)
+                            Icon(if (tonesExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, null)
+                        }
+                        if (tonesExpanded) RecommendationTone.entries.forEach { tone ->
                             val selected = state.tone == tone
                             DropdownMenuItem(
                                 text = { Text(tone.label, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
@@ -94,6 +99,10 @@ fun PacerApp(state: PacerState, vm: PacerViewModel) {
                                     .background(if (selected) Lime.copy(alpha = .1f) else Color.Transparent),
                                 trailingIcon = { if (selected) Icon(Icons.Outlined.Check, contentDescription = "Selected", tint = Lime) })
                         }
+                        Text("Used for the next AI explanation.", color = Muted, fontSize = 12.sp,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                        HorizontalDivider(Modifier.padding(vertical = 10.dp), color = Border)
+                        WeatherLocationOptions(state, vm)
                     }
                 }
             }
@@ -290,6 +299,7 @@ private fun Today(s: PacerState, vm: PacerViewModel) {
                 OutlinedTextField(value = s.note, onValueChange = vm::note, modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
                     placeholder = { Text("Anything else? Short on time, heavy legs…", fontSize = 13.sp) },
                     label = { Text("Optional note") }, minLines = 2, maxLines = 4, shape = RoundedCornerShape(12.dp))
+                RestDayRequest(s.plan, s.checkIn, s.weather, s.note, s.logicOnly, s.busy, vm::requestEasyRun)
                 Button(onClick = {
                     vm.adjust(s.result != null)
                 }, modifier = Modifier.fillMaxWidth().padding(top = 16.dp).height(54.dp), enabled = !s.busy && !s.weatherLoading && !s.garminBusy && !s.preparingDevice,
@@ -330,6 +340,8 @@ private fun Today(s: PacerState, vm: PacerViewModel) {
                 Text(s.plan.targets.getValue(result.type), color = Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 7.dp))
                 HorizontalDivider(Modifier.padding(vertical = 16.dp), color = Border)
                 Text(result.reason, fontSize = 14.sp, lineHeight = 22.sp)
+                if (result.reasonByCode && result.source != "Safety rules") Text("Explanation supplied by safety rules.", color = Muted, fontSize = 11.sp,
+                    modifier = Modifier.padding(top = 8.dp))
                 if (result.source == "Safety rules") Text("Offline recommendation · no AI used", fontSize = 11.sp, color = Amber, modifier = Modifier.padding(top = 12.dp))
             }
         } }
@@ -349,6 +361,21 @@ internal fun RecommendationSource(source: String, cached: Boolean, color: Color)
         if (cached) Text("Cached", fontSize = 10.sp, color = Muted)
         Badge(source.uppercase(), color)
     }
+}
+
+@Composable
+internal fun RestDayRequest(plan: Plan, checkIn: CheckIn, weather: Weather?, note: String, logicOnly: Boolean, busy: Boolean, onRequest: () -> Unit) {
+    if (plan.type != SessionType.REST) return
+    val blocker = when {
+        weather?.storm == true -> "a thunderstorm is forecast"
+        Planner.illnessOrPain(note) -> "your note mentions illness or pain"
+        else -> Planner.optionalRunBlocker(plan, checkIn)
+    }
+    Text(if (blocker != null) "Today stays a rest day because $blocker." else
+        "You can ask AI about a short, easy run instead of rest.", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 10.dp))
+    OutlinedButton(onClick = onRequest, enabled = !busy, modifier = Modifier.fillMaxWidth().testTag("run-anyway")) { Text("Run anyway") }
+    Text(if (logicOnly) "Adds a request to your note. Enable AI in Connect to assess it; logic-based fallback keeps the rest day."
+        else "Adds a request to your note. Tap Adjust today's run; AI can decline and safety limits still apply.", color = Muted, fontSize = 11.sp)
 }
 
 private fun aiFailureReason(message: String) = message.substringBefore(" Diagnostic:")
@@ -438,7 +465,9 @@ private fun Data(s: PacerState) {
                 }
                 LinearProgressIndicator(progress = { if (p.targetKm > 0) (p.weekKm / p.targetKm).toFloat().coerceIn(0f, 1f) else 0f },
                     modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp).height(6.dp).clip(RoundedCornerShape(3.dp)), color = Lime, trackColor = Border)
-                Text("Weekly cap ${decimal(p.capKm)} km · last full week +10%", color = Muted, fontSize = 12.sp)
+                Text(if (p.comeback) "Comeback week · target 75% of usual, or last week +10% if higher; capped at usual."
+                    else "Weekly cap ${decimal(p.capKm)} km · usual week or last full week +10%", color = Muted, fontSize = 12.sp)
+                Text("Usual week ${decimal(p.usualKm)} km · median of up to four full weeks", color = Muted, fontSize = 12.sp)
             } }
             item {
                 val weekday = s.date.dayOfWeek.value - 1
@@ -486,7 +515,6 @@ private fun Connect(s: PacerState, vm: PacerViewModel) {
     val uriHandler = LocalUriHandler.current
     // Deliberately not rememberSaveable: never write this credential into saved state.
     var garminKey by remember { mutableStateOf("") }
-    var cityQuery by rememberSaveable { mutableStateOf("") }
     LazyColumn(Modifier.fillMaxSize().testTag("connect-list"), contentPadding = PaddingValues(22.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         item { PageHeading("MAKE IT YOURS", "Your data. Your call.", "A little context makes a better run.") }
         item { Panel(accent = !s.imported) {
@@ -556,19 +584,37 @@ private fun Connect(s: PacerState, vm: PacerViewModel) {
             Text("The test uses a small fixed prompt, no training data and no cloud fallback. Keep Pocket Pacer open while it runs.", color = Muted, fontSize = 11.sp, lineHeight = 17.sp)
             TextButton(onClick = { uriHandler.openUri("https://developers.google.com/ml-kit/genai/") }) { Text("Device support and AICore requirements") }
         } }
-        item { Panel {
-            Eyebrow("RUNNING WEATHER")
-            Text(s.city.name, fontSize = 21.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 10.dp))
-            Text("City search and coordinates go to Open-Meteo for the forecast. No device location permission is needed.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 8.dp))
-            OutlinedTextField(cityQuery, { cityQuery = it.take(100) }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
-                label = { Text("Search a city") }, singleLine = true, shape = RoundedCornerShape(12.dp))
-            OutlinedButton(onClick = { vm.searchCity(cityQuery) }, enabled = cityQuery.trim().length >= 2 && !s.searching,
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) { Text(if (s.searching) "Searching…" else "Find city") }
-            s.cityResults.forEach { city -> TextButton(onClick = { vm.city(city); cityQuery = "" }, modifier = Modifier.fillMaxWidth()) { Text(city.name) } }
-            TextButton(onClick = vm::refreshWeather) { Text("Refresh forecast") }
-        } }
         s.message?.let { item { Notice(it) } }
         item { Text("Pocket Pacer for Android · ${BuildConfig.VERSION_NAME}\nDesigned for one run at a time.", color = Muted, fontSize = 11.sp, lineHeight = 18.sp) }
+    }
+}
+
+@Composable private fun WeatherLocationOptions(s: PacerState, vm: PacerViewModel) {
+    var cityQuery by rememberSaveable { mutableStateOf("") }
+    var attemptedSearch by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+        Text("Weather location", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+        Text(s.city.name, color = Ink, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
+        Text("Your saved city", color = Muted, fontSize = 11.sp)
+        OutlinedTextField(cityQuery, { cityQuery = it.take(100); attemptedSearch = false },
+            modifier = Modifier.fillMaxWidth().padding(top = 12.dp).testTag("weather-city-query"),
+            label = { Text("Change city") }, placeholder = { Text("Start typing, e.g. Riga") },
+            singleLine = true, shape = RoundedCornerShape(12.dp))
+        OutlinedButton(onClick = { attemptedSearch = true; vm.searchCity(cityQuery) },
+            enabled = cityQuery.trim().length >= 2 && !s.searching, modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) {
+            Text(if (s.searching) "Searching…" else "Find city")
+        }
+        if (attemptedSearch) s.cityResults.forEach { city ->
+            TextButton(onClick = { vm.city(city); cityQuery = ""; attemptedSearch = false }, modifier = Modifier.fillMaxWidth()) { Text(city.name) }
+        }
+        if (attemptedSearch && !s.searching && s.cityResults.isEmpty()) s.message?.takeIf {
+            it.startsWith("City search") || it.startsWith("No cities found")
+        }?.let { Text(it, color = Amber, fontSize = 12.sp) }
+        Text("Search text and city coordinates go to Open-Meteo. The city is saved on this device; AI gets the weather, not your location.",
+            color = Muted, fontSize = 11.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 8.dp))
+        TextButton(onClick = vm::refreshWeather, enabled = !s.weatherLoading) {
+            Text(if (s.weatherLoading) "Checking forecast…" else "Refresh forecast")
+        }
     }
 }
 

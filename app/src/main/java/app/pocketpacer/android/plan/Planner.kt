@@ -19,16 +19,20 @@ enum class Slot(val label: String, val hour: Int) {
 data class Stats(val weekKm: Double, val targetKm: Double, val capKm: Double, val lastWeekKm: Double,
     val last7Km: Double, val sleepMin: Double?, val sleepNeed: Double?, val hrv: Double?, val hrvLow: Double?,
     val hrvHigh: Double?, val restingHr: Double?, val rhrAverage: Double?, val battery: Double?,
-    val concerns: List<String>, val normal: List<String>)
+    val concerns: List<String>, val normal: List<String>, val usualKm: Double = 0.0,
+    val comeback: Boolean = false, val typicalEasyKm: Double = 6.0,
+    val consecutiveRunDays: Int = 0, val completedRunToday: Boolean = false)
 data class Plan(val type: SessionType, val km: Double, val reason: String, val stats: Stats,
     val targets: Map<SessionType, String>, val paceSeconds: Double?, val slot: Slot,
     val startHour: Int, val bedtime: Int = 22) {
     val target get() = targets.getValue(type)
     val durationMin get() = if (km == 0.0) 0 else (km * (paceSeconds ?: 390.0) / 60).roundToInt()
 }
-data class Limits(val types: Set<SessionType>, val minKm: Double, val maxKm: Double)
+enum class Readiness { GOOD, MILD, POOR }
+data class Limits(val types: Set<SessionType>, val minKm: Double, val maxKm: Double,
+    val readiness: Readiness = Readiness.GOOD, val typical: List<String> = emptyList())
 data class Session(val type: SessionType, val km: Double, val reason: String, val source: String,
-    val noteType: String = "none")
+    val noteType: String = "none", val reasonByCode: Boolean = false, val distanceClamped: Boolean = false)
 data class Weather(val temperature: Double, val wind: Double, val rain: Double, val code: Int,
     val hour: Int, val fetchedAt: Long, val city: String) {
     val storm get() = code >= 95
@@ -43,7 +47,7 @@ data class Weather(val temperature: Double, val wind: Double, val rain: Double, 
 }
 
 object Planner {
-    const val POLICY_VERSION = "android-1"
+    const val POLICY_VERSION = "mixed-note-constraints-4"
     private fun half(n: Double) = floor(n * 2) / 2
     private fun median(xs: List<Double>): Double? {
         if (xs.isEmpty()) return null
@@ -58,11 +62,12 @@ object Planner {
             runs.filter { it.day in start..start + 6 }.sumOf { it.km }
         }
         val lastWeek = weeks.firstOrNull() ?: 0.0
-        val cap = max(10.0, lastWeek * 1.1)
-        val target = min(max(weeks.takeIf { it.isNotEmpty() }?.average() ?: 0.0, lastWeek).takeIf { it > 0 } ?: cap, cap)
+        val volume = weeklyVolume(weeks)
+        val cap = volume.capKm
+        val target = volume.targetKm
         val weekKm = runs.filter { it.day >= -weekday }.sumOf { it.km }
         val remaining = max(0.0, target - weekKm)
-        val easy = median(recent.filter { Regex("easy|recovery|base", RegexOption.IGNORE_CASE).containsMatchIn(it.name) }.map { it.km })
+        val easy = median(recent.filter { it.easyLabel || Regex("easy|recovery|base", RegexOption.IGNORE_CASE).containsMatchIn(it.name) }.map { it.km })
             ?: median(recent.map { it.km }) ?: 6.0
         val consecutive = generateSequence(-1) { it - 1 }.takeWhile { day -> before.any { it.day == day } }.count()
         val sinceHard = before.filter { it.hard }.maxOfOrNull { it.day }?.let { -it }
@@ -141,40 +146,123 @@ object Planner {
         }
         daily?.battery?.let { if (it < 50) concerns.add("Body Battery only reached $it of 100.") else normal.add("Body Battery reached $it of 100.") }
         val stats = Stats(weekKm, target, cap, lastWeek, runs.filter { it.day > -7 }.sumOf { it.km },
-            sleep?.minutes, sleep?.need, recovery?.hrv, recovery?.low, recovery?.high, daily?.restingHr, avgHr, daily?.battery, concerns, normal)
+            sleep?.minutes, sleep?.need, recovery?.hrv, recovery?.low, recovery?.high, daily?.restingHr, avgHr, daily?.battery, concerns, normal,
+            volume.usualKm, volume.comeback, easy, consecutive, runs.any { it.day == 0 })
         return Plan(type, km, reason, stats, targets, pace, slot, startHour, bedtime)
     }
 
-    fun limits(plan: Plan, checkIn: CheckIn, weather: Weather?): Limits {
-        if (plan.type == SessionType.REST || weather?.storm == true) return Limits(setOf(SessionType.REST), 0.0, 0.0)
-        var types = SessionType.entries.filter { it == plan.type || it == SessionType.REST || (it.rank < plan.type.rank && it != SessionType.LONG) }.toSet()
-        var maxKm = half(min(plan.km, max(0.0, plan.stats.capKm - plan.stats.weekKm)))
-        val poor = checkIn == CheckIn.SORE || plan.stats.concerns.size >= 2
-        if (poor) { types = types.filter { it == SessionType.REST || it == SessionType.EASY }.toSet(); maxKm = half(min(maxKm, plan.km / 2)) }
-        if (checkIn == CheckIn.TIRED) types = types - setOf(SessionType.TEMPO, SessionType.STRIDES)
-        val mild = checkIn == CheckIn.TIRED || plan.stats.concerns.isNotEmpty()
-        if (mild && !poor) maxKm = half(maxKm * .85)
-        val minKm = if (weather?.warnings?.isNotEmpty() == true || poor) 0.0 else half(plan.km * if (mild) .5 else .85)
-        return Limits(types, min(minKm, maxKm), maxKm)
+    fun optionalRunBlocker(plan: Plan, checkIn: CheckIn): String? {
+        if (plan.type != SessionType.REST) return null
+        val s = plan.stats
+        if (s.completedRunToday) return "you already ran today"
+        if (checkIn in setOf(CheckIn.TIRED, CheckIn.SORE)) return "you said you feel ${checkIn.label.lowercase()}"
+        if (s.concerns.isNotEmpty()) return s.concerns.joinToString(" and ") {
+            when {
+                it.startsWith("HRV") -> "your HRV is below your baseline"
+                it.startsWith("Resting") -> "your resting heart rate is higher than usual"
+                it.startsWith("Sleep") || it.startsWith("Slept") -> "you slept well under your need"
+                it.startsWith("Body Battery") -> "your Body Battery is low"
+                else -> it.removeSuffix(".")
+            }
+        }
+        if (optionalKm(plan) < 2) return "this week's distance is already at its safe limit"
+        return null
     }
 
-    fun enforce(plan: Plan, proposal: Session, checkIn: CheckIn, weather: Weather?): Session {
-        val limits = limits(plan, checkIn, weather)
-        var type = if (proposal.type in limits.types) proposal.type else if (SessionType.EASY in limits.types) SessionType.EASY else SessionType.REST
+    private fun optionalKm(plan: Plan) = half(min(plan.stats.typicalEasyKm *
+        if (plan.stats.consecutiveRunDays >= 3) .5 else .75, max(0.0, plan.stats.capKm - plan.stats.weekKm)))
+
+    fun optionalRunKm(plan: Plan, checkIn: CheckIn): Double =
+        if (plan.type != SessionType.REST || optionalRunBlocker(plan, checkIn) != null) 0.0 else optionalKm(plan)
+
+    fun readiness(plan: Plan, checkIn: CheckIn) = when {
+        checkIn == CheckIn.SORE || plan.stats.concerns.size >= 2 -> Readiness.POOR
+        checkIn == CheckIn.TIRED || plan.stats.concerns.size == 1 -> Readiness.MILD
+        else -> Readiness.GOOD
+    }
+
+    fun limits(plan: Plan, checkIn: CheckIn, weather: Weather?, hasNote: Boolean = false, note: String = ""): Limits {
+        var base = baseLimits(plan, checkIn, weather, hasNote || note.isNotBlank())
+        // A single model note_type must not hide pain behind a second constraint such as time.
+        if (illnessOrPain(note)) {
+            if (base.readiness != Readiness.GOOD) return base.copy(types = setOf(SessionType.REST), minKm = 0.0, maxKm = 0.0,
+                typical = listOf("Rest day: pain or illness with reduced recovery"))
+            base = base.copy(types = base.types.intersect(setOf(SessionType.EASY, SessionType.REST)), minKm = 0.0)
+        }
+        val minutes = NoteConstraints.timeLimitMinutes(note) ?: return base
+        if (base.types == setOf(SessionType.REST)) return base
+        val pace = plan.paceSeconds?.takeIf { it.isFinite() && it > 0 } ?: 390.0
+        val maxKm = half(min(base.maxKm, minutes * 60 / pace))
+        if (maxKm < 2) return base.copy(types = setOf(SessionType.REST), minKm = 0.0, maxKm = 0.0, typical = listOf("Rest day: not enough time for a short easy run"))
+        return base.copy(types = base.types.intersect(setOf(SessionType.EASY, SessionType.REST)), minKm = 0.0,
+            maxKm = maxKm, typical = listOf("Easy run up to $maxKm km within the available time", "Rest day"))
+    }
+
+    private fun baseLimits(plan: Plan, checkIn: CheckIn, weather: Weather?, hasNote: Boolean): Limits {
+        val readiness = readiness(plan, checkIn)
+        if (weather?.storm == true || plan.stats.completedRunToday) return Limits(setOf(SessionType.REST), 0.0, 0.0, readiness)
+        if (plan.type == SessionType.REST) {
+            val optional = if (hasNote) optionalRunKm(plan, checkIn) else 0.0
+            return Limits(if (optional >= 2) setOf(SessionType.REST, SessionType.EASY) else setOf(SessionType.REST), 0.0, optional, readiness,
+                if (optional >= 2) listOf("Rest day as planned", "If you want to run: easy $optional km") else listOf("Rest day as planned"))
+        }
+        var types = SessionType.entries.filter { it == plan.type || it == SessionType.REST || (it.rank < plan.type.rank && it != SessionType.LONG) }.toSet()
+        var maxKm = half(min(plan.km, max(0.0, plan.stats.capKm - plan.stats.weekKm)))
+        val poor = readiness == Readiness.POOR
+        if (poor) { types = types.filter { it == SessionType.REST || it == SessionType.EASY }.toSet(); maxKm = half(min(maxKm, plan.km / 2)) }
+        if (checkIn == CheckIn.TIRED) types = types - setOf(SessionType.TEMPO, SessionType.STRIDES)
+        val mild = readiness == Readiness.MILD
+        if (mild && !poor) maxKm = half(min(plan.km * .85, maxKm))
+        val flexible = hasNote || weather?.warnings?.isNotEmpty() == true
+        var minKm = if (flexible || poor) 0.0 else ceil(plan.km * (if (mild) .5 else .85) * 2) / 2
+        if (minKm < 2) minKm = 0.0
+        if (readiness == Readiness.GOOD && !flexible) types = types - SessionType.REST
+        if (maxKm < 2) types = setOf(SessionType.REST)
+        val typical = when (readiness) {
+            Readiness.GOOD -> listOf("Keep the planned ${plan.type.label.lowercase()}: $maxKm km", "Slightly shorter: ${half(plan.km * .85)} km")
+            Readiness.MILD -> listOf("Shorter ${plan.type.label.lowercase()}: ${half(plan.km * .75)} km", "Easy run: ${half(plan.km * .6)} km", "Rest day")
+            Readiness.POOR -> listOf("Easy run at half the distance: ${half(plan.km * .5)} km", "Short easy run: ${half(plan.km * .35)} km", "Rest day")
+        }
+        return Limits(types, min(minKm, maxKm), maxKm, readiness, typical.filterNot { it.endsWith(" 0.0 km") })
+    }
+
+    fun enforce(plan: Plan, proposal: Session, checkIn: CheckIn, weather: Weather?, note: String = ""): Session {
+        val limits = limits(plan, checkIn, weather, note.isNotBlank(), note)
+        var type = if (proposal.type == SessionType.REST || proposal.type in limits.types) proposal.type else if (SessionType.EASY in limits.types) SessionType.EASY else SessionType.REST
         var km = half(if (proposal.km.isFinite()) proposal.km.coerceIn(0.0, limits.maxKm) else 0.0)
-        if (proposal.noteType == "illness_or_pain" && (checkIn in setOf(CheckIn.TIRED, CheckIn.SORE) || plan.stats.concerns.isNotEmpty())) type = SessionType.REST
+        if ((proposal.noteType == "illness_or_pain" || illnessOrPain(note)) && (checkIn in setOf(CheckIn.TIRED, CheckIn.SORE) || plan.stats.concerns.isNotEmpty())) type = SessionType.REST
+        if (plan.type == SessionType.REST && (note.isBlank() || proposal.noteType != "wants_more" || illnessOrPain(note))) type = SessionType.REST
         if (km < 2) type = SessionType.REST
         if (type == SessionType.REST) km = 0.0
         val changed = type != proposal.type || km != proposal.km
         val reason = when {
             weather?.storm == true -> "A thunderstorm is forecast. Rest instead of running outdoors."
+            plan.type == SessionType.REST && type == SessionType.REST && note.isNotBlank() -> when {
+                illnessOrPain(note) -> "Your note mentions illness or pain, so today stays a rest day."
+                optionalRunBlocker(plan, checkIn) != null -> "Today stays a rest day because ${optionalRunBlocker(plan, checkIn)}."
+                proposal.noteType != "wants_more" -> "Today stays a rest day; your note did not ask for an easy run."
+                else -> proposal.reason
+            }
+            changed && type == SessionType.REST && limits.readiness != Readiness.GOOD && (proposal.noteType == "illness_or_pain" || illnessOrPain(note)) ->
+                "Your note mentions pain or illness, and ${if (checkIn in setOf(CheckIn.TIRED, CheckIn.SORE)) "you feel ${checkIn.label.lowercase()}" else "your recovery is reduced"}, so today stays a rest day."
+            changed && NoteConstraints.timeLimitMinutes(note) != null -> "Your available time and today's training limits keep this session ${if (type == SessionType.REST) "a rest day" else "easy and at ${decimal(km)} km"}."
             changed -> "Today's recovery and training limits keep this session ${if (type == SessionType.REST) "a rest day" else "easy and at ${decimal(km)} km"}."
             else -> proposal.reason
         }
-        return proposal.copy(type = type, km = km, reason = reason)
+        return proposal.copy(type = type, km = km, reason = reason, reasonByCode = proposal.reasonByCode || reason != proposal.reason)
     }
-    fun fallback(plan: Plan, checkIn: CheckIn, weather: Weather?) = enforce(plan,
-        Session(plan.type, plan.km, plan.reason, "Safety rules"), checkIn, weather)
+    fun fallback(plan: Plan, checkIn: CheckIn, weather: Weather?, note: String = "") = enforce(plan,
+        Session(plan.type, plan.km, plan.reason, "Safety rules"), checkIn, weather, note)
+
+    fun illnessOrPain(note: String): Boolean {
+        val symptoms = Regex("\\b(pain|hurt|ache|headache|ill|sick|fever|injur|chest|nausea|dizz|sore throat)\\w*", RegexOption.IGNORE_CASE)
+        return symptoms.findAll(note).any { match ->
+            val before = note.substring(0, match.range.first).split(Regex("[,;.!?\\n]|\\b(?:but|however)\\b", RegexOption.IGNORE_CASE)).last()
+            val after = note.substring(match.range.last + 1)
+            val negated = Regex("\\b(?:no|without)(?:\\s+(?:any|current|knee|leg|calf|joint|muscle|chest|head|throat|body)){0,3}\\s*$|\\b(?:not|never|don't|do not|doesn't|does not|isn't|is not|aren't|are not)(?:\\s+(?:have|feel))?(?:\\s+any)?\\s*$", RegexOption.IGNORE_CASE).containsMatchIn(before)
+            !negated && !Regex("^[ -]free\\b", RegexOption.IGNORE_CASE).containsMatchIn(after)
+        }
+    }
 }
 
 fun decimal(n: Double) = String.format(Locale.US, "%.1f", n)

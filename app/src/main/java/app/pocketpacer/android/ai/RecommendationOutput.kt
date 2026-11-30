@@ -5,7 +5,7 @@ import com.google.firebase.ai.annotations.Guide
 import kotlinx.serialization.Serializable
 
 @Serializable
-enum class NoteClassification { none, time_limit, tightness, illness_or_pain, wants_more }
+enum class NoteClassification { none, time_limit, muscle_tightness, illness_or_pain, wants_more, other }
 
 @Serializable
 enum class RecommendedType { rest, easy, long, strides, tempo }

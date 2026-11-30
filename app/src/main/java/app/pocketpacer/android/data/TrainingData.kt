@@ -5,7 +5,7 @@ import java.time.LocalDate
 
 data class Activity(val day: Int, val name: String, val type: String, val km: Double,
     val minutes: Double, val hr: Double?, val pace: Double?, val load: Double, val hard: Boolean,
-    val startHour: Int)
+    val startHour: Int, val easyLabel: Boolean = false)
 data class Sleep(val day: Int, val minutes: Double, val need: Double?)
 data class Recovery(val day: Int, val hrv: Double?, val low: Double?, val high: Double?)
 data class Daily(val day: Int, val restingHr: Double?, val battery: Double?)
@@ -36,7 +36,8 @@ data class TrainingData(val activities: List<Activity>, val sleep: List<Sleep>,
                         o.number("trainingLoad") ?: 0.0,
                         o.optString("trainingEffectLabel") in setOf("TEMPO", "LACTATE_THRESHOLD", "VO2MAX", "ANAEROBIC_CAPACITY", "SPEED") ||
                             (o.number("aerobicTrainingEffect") ?: 0.0) >= 3.5 || (o.number("anaerobicTrainingEffect") ?: 0.0) >= 2,
-                        o.getInt("startHour").also { require(it in 0..23) })
+                        o.getInt("startHour").also { require(it in 0..23) },
+                        o.optString("trainingEffectLabel") in setOf("RECOVERY", "AEROBIC_BASE"))
                 },
                 rows("sleep").map { Sleep(day(it), it.getDouble("totalMin").also { n -> require(n in 0.0..1440.0) }, it.number("needMin")) },
                 rows("hrv").map { Recovery(day(it), it.number("lastNightAvg"), it.number("baselineLow"), it.number("baselineHigh")) },

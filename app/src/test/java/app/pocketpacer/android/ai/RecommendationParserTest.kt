@@ -17,7 +17,7 @@ class RecommendationParserTest {
             "{\"session_type\":\"tempo\",\"distance_km\":4,\"reason\":\"Try a hard run\"}" to "SESSION_NOT_ALLOWED",
             "{\"session_type\":\"easy\",\"distance_km\":9,\"reason\":\"Try a longer run\"}" to "DISTANCE_OUT_OF_RANGE",
             "{\"session_type\":\"rest\",\"distance_km\":1,\"reason\":\"Take a rest day\"}" to "DISTANCE_OUT_OF_RANGE",
-            "{\"session_type\":\"easy\",\"distance_km\":4,\"reason\":\"ok\"}" to "INVALID_REASON")
+            "{\"session_type\":\"easy\",\"distance_km\":4,\"reason\":\"\"}" to "INVALID_REASON")
         cases.forEach { (input, code) ->
             try { RecommendationParser.parse(input, "On-device AI", limits); fail("Expected rejection") }
             catch (e: RecommendationValidationException) { assertEquals(code, e.code); assertFalse(DeviceAiDiagnostics.describe(e).contains(input)) }

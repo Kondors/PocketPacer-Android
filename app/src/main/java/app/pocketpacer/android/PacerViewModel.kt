@@ -8,6 +8,8 @@ import app.pocketpacer.android.ai.checkSetupAiOptions
 import app.pocketpacer.android.ai.DeviceAiDiagnostics
 import app.pocketpacer.android.ai.RecommendationTone
 import app.pocketpacer.android.ai.RecommendationValidationException
+import app.pocketpacer.android.ai.NOTE_MAX_LENGTH
+import app.pocketpacer.android.ai.appendEasyRunRequest
 import app.pocketpacer.android.data.*
 import app.pocketpacer.android.plan.*
 import kotlinx.coroutines.*
@@ -41,7 +43,7 @@ class PacerViewModel(application: Application) : AndroidViewModel(application) {
     private val slot = Slot.current(LocalTime.now()) ?: Slot.MORNING
     private val _state = MutableStateFlow(PacerState(data, Planner.plan(data, LocalDate.now(), slot), slot,
         checkIn = runCatching { CheckIn.valueOf(prefs.getString("checkIn:${LocalDate.now()}", "OK")!!) }.getOrDefault(CheckIn.OK),
-        note = prefs.getString("note:${LocalDate.now()}", "") ?: "",
+        note = (prefs.getString("note:${LocalDate.now()}", "") ?: "").take(NOTE_MAX_LENGTH),
         city = City(prefs.getString("city", "Amsterdam")!!, prefs.getFloat("lat", 52.3676f).toDouble(), prefs.getFloat("lon", 4.9041f).toDouble()),
         cloudAllowed = prefs.getBoolean("cloud", false), imported = prefs.contains("import"),
         importLabel = prefs.getString("importLabel", "Imported JSON") ?: "Imported JSON",
@@ -138,8 +140,17 @@ class PacerViewModel(application: Application) : AndroidViewModel(application) {
         _state.update { it.copy(checkIn = value) }
     }
     fun note(value: String) {
-        invalidate(); _state.update { it.copy(note = value.take(500)) }
-        prefs.edit().putString("note:${_state.value.date}", value.take(500)).apply()
+        invalidate(); _state.update { it.copy(note = value.take(NOTE_MAX_LENGTH)) }
+        prefs.edit().putString("note:${_state.value.date}", value.take(NOTE_MAX_LENGTH)).apply()
+    }
+    fun requestEasyRun() {
+        if (_state.value.plan.type != SessionType.REST || _state.value.busy) return
+        val requested = appendEasyRunRequest(_state.value.note)
+        if (requested == null) {
+            _state.update { it.copy(message = "Your note is full. Shorten it before adding a run request; keep any illness or pain details.") }
+            return
+        }
+        note(requested)
     }
     fun cloud(allowed: Boolean) {
         recommendationMode(logic = false, cloud = allowed)
@@ -265,17 +276,21 @@ class PacerViewModel(application: Application) : AndroidViewModel(application) {
                 return@launch
             }
             val cached = if (regenerate) null else prefs.getString(key, null)?.let { runCatching {
-                val o = JSONObject(it); Session(SessionType.valueOf(o.getString("type")), o.getDouble("km"), o.getString("reason"), o.getString("source"), o.optString("noteType", "none"))
+                val o = JSONObject(it); Session(SessionType.valueOf(o.getString("type")), o.getDouble("km"), o.getString("reason"), o.getString("source"), o.optString("noteType", "none"),
+                    o.optBoolean("reasonByCode"), o.optBoolean("distanceClamped"))
             }.getOrNull() }
-            if (cached != null) { _state.update { it.copy(result = Planner.enforce(s.plan, cached, s.checkIn, s.weather), resultCached = true, message = null) }; return@launch }
+            if (cached != null) { _state.update { it.copy(result = Planner.enforce(s.plan, cached, s.checkIn, s.weather, s.note), resultCached = true, message = null) }; return@launch }
             _state.update { it.copy(busy = true, message = null, aiResponseRejected = false) }
             try {
-                val answer = coach.adjust(s.plan, s.checkIn, s.note, s.weather, s.cloudAllowed, s.tone)
+                val priorReason = s.result?.takeIf { regenerate && it.source != "Safety rules" }?.reason
+                val priorLocalDecision = s.result?.takeIf { regenerate && it.source == "On-device AI" }
+                val answer = coach.adjust(s.plan, s.checkIn, s.note, s.weather, s.cloudAllowed, s.tone, previousReason = priorReason,
+                    previousLocalDecision = priorLocalDecision)
                 prefs.edit().putString(key, JSONObject().put("type", answer.type.name).put("km", answer.km).put("reason", answer.reason)
-                    .put("source", answer.source).put("noteType", answer.noteType).toString()).apply()
+                    .put("source", answer.source).put("noteType", answer.noteType).put("reasonByCode", answer.reasonByCode).put("distanceClamped", answer.distanceClamped).toString()).apply()
                 _state.update { it.copy(result = answer, resultCached = false, busy = false) }
             } catch (e: CancellationException) {
-                if (e is TimeoutCancellationException) _state.update { it.copy(result = Planner.fallback(s.plan, s.checkIn, s.weather), resultCached = false,
+                if (e is TimeoutCancellationException) _state.update { it.copy(result = cautiousFallback(s), resultCached = false,
                     busy = false, message = "AI timed out. This recommendation uses offline safety rules.") }
                 else throw e
             }
@@ -294,8 +309,11 @@ class PacerViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun cautiousFallback(s: PacerState): Session {
-        val fallback = Planner.fallback(s.plan, s.checkIn, s.weather)
-        return if (Regex("\\b(pain|ill|sick|fever|injur|chest)\\w*", RegexOption.IGNORE_CASE).containsMatchIn(s.note))
+        val fallback = Planner.fallback(s.plan, s.checkIn, s.weather, s.note)
+        if (s.plan.type == SessionType.REST && s.note.isNotBlank()) return fallback.copy(reason =
+            "Today stays a rest day. " + (if (Planner.illnessOrPain(s.note)) "Your note mentions illness or pain." else Planner.optionalRunBlocker(s.plan, s.checkIn)?.let { "An extra run is blocked because $it." }
+                ?: "AI is needed to assess your request for an easy run."))
+        return if (Planner.illnessOrPain(s.note))
             Session(SessionType.REST, 0.0, "Your note mentions a possible illness or injury. Rest today; the offline planner can't assess this note.", "Safety rules") else fallback
     }
 }

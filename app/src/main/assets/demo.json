@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "note": "Anonymised sample data from a Garmin watch. \"day\" is relative to today (0 = today, -1 = yesterday). Values altered from real data (scripts/demo-alter.mjs).",
+  "note": "Anonymised sample data from a Garmin watch. \"day\" is relative to today (0 = today, -1 = yesterday). Values altered from real data (scripts/demo-alter.mjs). Today shaped for the demo (scripts/demo-story.mjs).",
   "range": {
     "fromDay": -83,
     "toDay": 0
@@ -2427,7 +2427,7 @@
       }
     },
     {
-      "day": -6,
+      "day": -7,
       "startHour": 19,
       "type": "running",
       "name": "Easy Run",
@@ -4088,7 +4088,7 @@
       "day": 0,
       "steps": 4172,
       "stepGoal": 6510,
-      "restingHr": 57,
+      "restingHr": 54,
       "minHr": 54,
       "maxHr": 105,
       "stressAvg": 33,
@@ -6183,12 +6183,12 @@
     },
     {
       "day": 0,
-      "lastNightAvg": 56,
+      "lastNightAvg": 71,
       "lastNight5MinHigh": 85,
       "weeklyAvg": 60,
       "baselineLow": 62,
       "baselineHigh": 85,
-      "status": "UNBALANCED"
+      "status": "BALANCED"
     }
   ],
   "vo2max": [

@@ -58,7 +58,7 @@ class PlannerTest {
     }
     @Test fun weeklyCapAndNonFiniteOutputs() {
         val plan = Planner.plan(data(), date, Slot.MORNING)
-        assertTrue(plan.stats.targetKm <= plan.stats.lastWeekKm * 1.1 + .001)
+        assertTrue(plan.stats.targetKm <= plan.stats.capKm + .001)
         val absurd = Planner.enforce(plan, Session(SessionType.LONG, Double.NaN, "Run", "AI"), CheckIn.OK, null)
         assertEquals(SessionType.REST, absurd.type)
         assertEquals(0.0, absurd.km, 0.0)

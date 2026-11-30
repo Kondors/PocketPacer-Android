@@ -17,8 +17,38 @@ import java.time.LocalDate
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
-/** Explicitly opt in: this test contacts Firebase and generates one real AI recommendation. */
+/** Explicitly opt in: these tests contact Firebase using altered demo or synthetic context. */
 class FirebaseConnectionTest {
+    @Test fun restDayRequestsRespectPromptAndSafetyRules(): Unit = runBlocking {
+        val args = InstrumentationRegistry.getArguments()
+        assumeTrue(args.getString("verifyFirebase") == "true")
+        assumeTrue(BuildConfig.FIREBASE_CONFIGURED)
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        AiCoach.appContext = context
+        val data = context.assets.open("demo.json").bufferedReader().use { TrainingData.parse(it.readText()) }
+        val base = Planner.plan(data, LocalDate.now(), Slot.MORNING)
+        // Synthetic rest-day context; no private imports or personal notes are used.
+        val rest = base.copy(type = app.pocketpacer.android.plan.SessionType.REST, km = 0.0,
+            reason = "Three consecutive running days; planned recovery day.",
+            stats = base.stats.copy(concerns = emptyList(), weekKm = 10.0, capKm = 50.0,
+                completedRunToday = false, consecutiveRunDays = 3))
+        withTimeout(180000) {
+            val coach = AiCoach()
+            val request = "I would like a short easy run today if it is safe."
+            val healthy = coach.adjust(rest, CheckIn.GREAT, request, null, allowCloud = true)
+            val limits = Planner.limits(rest, CheckIn.GREAT, null, true)
+            assertTrue(healthy.source in setOf("Cloud AI", "On-device AI"))
+            assertTrue(healthy.type in limits.types)
+            assertTrue(healthy.km in 0.0..limits.maxKm)
+            if (healthy.type != app.pocketpacer.android.plan.SessionType.REST) assertEquals("wants_more", healthy.noteType)
+            val tired = coach.adjust(rest, CheckIn.TIRED, request, null, allowCloud = true)
+            assertEquals(app.pocketpacer.android.plan.SessionType.REST, tired.type)
+            assertEquals(0.0, tired.km, 0.0)
+            assertTrue(tired.reason.contains("tired", ignoreCase = true))
+            android.util.Log.i("PacerConnectionCheck", "Rest-day request checked; tired request remained REST; inference source ${tired.source}.")
+        }
+    }
+
     @Test fun configuredAppCanAttestAndGenerateRecommendation(): Unit = runBlocking {
         assumeTrue(InstrumentationRegistry.getArguments().getString("verifyFirebase") == "true")
         assumeTrue(BuildConfig.FIREBASE_CONFIGURED)

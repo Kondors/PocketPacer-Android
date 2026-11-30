@@ -1,0 +1,399 @@
+{
+  "source": "daaaaaavis/PocketPacer@d89560f",
+  "weekly": [
+    {
+      "weeks": [],
+      "expected": {
+        "usualKm": 0,
+        "targetKm": 10,
+        "capKm": 10,
+        "comeback": false
+      }
+    },
+    {
+      "weeks": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "expected": {
+        "usualKm": 0,
+        "targetKm": 10,
+        "capKm": 10,
+        "comeback": false
+      }
+    },
+    {
+      "weeks": [
+        10,
+        40,
+        40,
+        40
+      ],
+      "expected": {
+        "usualKm": 40,
+        "targetKm": 30,
+        "capKm": 40,
+        "comeback": true
+      }
+    },
+    {
+      "weeks": [
+        27,
+        40,
+        40,
+        40
+      ],
+      "expected": {
+        "usualKm": 40,
+        "targetKm": 30,
+        "capKm": 40,
+        "comeback": true
+      }
+    },
+    {
+      "weeks": [
+        28,
+        40,
+        40,
+        40
+      ],
+      "expected": {
+        "usualKm": 40,
+        "targetKm": 40,
+        "capKm": 44,
+        "comeback": false
+      }
+    },
+    {
+      "weeks": [
+        50,
+        40,
+        40,
+        40
+      ],
+      "expected": {
+        "usualKm": 40,
+        "targetKm": 50,
+        "capKm": 55.00000000000001,
+        "comeback": false
+      }
+    },
+    {
+      "weeks": [
+        40
+      ],
+      "expected": {
+        "usualKm": 40,
+        "targetKm": 40,
+        "capKm": 44,
+        "comeback": false
+      }
+    },
+    {
+      "weeks": [
+        10,
+        20
+      ],
+      "expected": {
+        "usualKm": 15,
+        "targetKm": 11.25,
+        "capKm": 15,
+        "comeback": true
+      }
+    }
+  ],
+  "bounds": [
+    {
+      "name": "good",
+      "checkIn": "great",
+      "type": "tempo",
+      "expected": {
+        "types": [
+          "easy",
+          "strides",
+          "tempo"
+        ],
+        "minKm": 7,
+        "maxKm": 8,
+        "readiness": "good"
+      }
+    },
+    {
+      "name": "good-note",
+      "checkIn": "ok",
+      "hasNote": true,
+      "type": "tempo",
+      "expected": {
+        "types": [
+          "rest",
+          "easy",
+          "strides",
+          "tempo"
+        ],
+        "minKm": 0,
+        "maxKm": 8,
+        "readiness": "good"
+      }
+    },
+    {
+      "name": "weather-flexible",
+      "checkIn": "ok",
+      "warning": true,
+      "type": "tempo",
+      "expected": {
+        "types": [
+          "rest",
+          "easy",
+          "strides",
+          "tempo"
+        ],
+        "minKm": 0,
+        "maxKm": 8,
+        "readiness": "good"
+      }
+    },
+    {
+      "name": "tired",
+      "checkIn": "tired",
+      "type": "tempo",
+      "expected": {
+        "types": [
+          "rest",
+          "easy"
+        ],
+        "minKm": 4,
+        "maxKm": 6.5,
+        "readiness": "mild"
+      }
+    },
+    {
+      "name": "one-concern",
+      "checkIn": "great",
+      "concerns": 1,
+      "type": "tempo",
+      "expected": {
+        "types": [
+          "rest",
+          "easy",
+          "strides",
+          "tempo"
+        ],
+        "minKm": 4,
+        "maxKm": 6.5,
+        "readiness": "mild"
+      }
+    },
+    {
+      "name": "sore",
+      "checkIn": "sore",
+      "type": "tempo",
+      "expected": {
+        "types": [
+          "rest",
+          "easy"
+        ],
+        "minKm": 0,
+        "maxKm": 4,
+        "readiness": "poor"
+      }
+    },
+    {
+      "name": "two-concerns",
+      "checkIn": "ok",
+      "concerns": 2,
+      "type": "tempo",
+      "expected": {
+        "types": [
+          "rest",
+          "easy"
+        ],
+        "minKm": 0,
+        "maxKm": 4,
+        "readiness": "poor"
+      }
+    },
+    {
+      "name": "tired-near-weekly-cap",
+      "checkIn": "tired",
+      "weekKm": 55,
+      "type": "tempo",
+      "expected": {
+        "types": [
+          "rest",
+          "easy"
+        ],
+        "minKm": 4,
+        "maxKm": 5,
+        "readiness": "mild"
+      }
+    },
+    {
+      "name": "one-concern-near-cap",
+      "checkIn": "great",
+      "concerns": 1,
+      "weekKm": 57.5,
+      "type": "tempo",
+      "expected": {
+        "types": [
+          "rest",
+          "easy",
+          "strides",
+          "tempo"
+        ],
+        "minKm": 2.5,
+        "maxKm": 2.5,
+        "readiness": "mild"
+      }
+    },
+    {
+      "name": "rest-no-note",
+      "type": "rest",
+      "checkIn": "great",
+      "expected": {
+        "types": [
+          "rest"
+        ],
+        "minKm": 0,
+        "maxKm": 0,
+        "readiness": "good"
+      }
+    },
+    {
+      "name": "rest-request",
+      "type": "rest",
+      "checkIn": "great",
+      "hasNote": true,
+      "expected": {
+        "types": [
+          "rest",
+          "easy"
+        ],
+        "minKm": 0,
+        "maxKm": 6,
+        "readiness": "good"
+      }
+    },
+    {
+      "name": "rest-consecutive",
+      "type": "rest",
+      "checkIn": "great",
+      "hasNote": true,
+      "consecutive": 3,
+      "expected": {
+        "types": [
+          "rest",
+          "easy"
+        ],
+        "minKm": 0,
+        "maxKm": 4,
+        "readiness": "good"
+      }
+    },
+    {
+      "name": "rest-tired",
+      "type": "rest",
+      "checkIn": "tired",
+      "hasNote": true,
+      "expected": {
+        "types": [
+          "rest"
+        ],
+        "minKm": 0,
+        "maxKm": 0,
+        "readiness": "mild"
+      }
+    },
+    {
+      "name": "rest-concern",
+      "type": "rest",
+      "checkIn": "great",
+      "hasNote": true,
+      "concerns": 1,
+      "expected": {
+        "types": [
+          "rest"
+        ],
+        "minKm": 0,
+        "maxKm": 0,
+        "readiness": "mild"
+      }
+    },
+    {
+      "name": "rest-completed",
+      "type": "rest",
+      "checkIn": "great",
+      "hasNote": true,
+      "completed": true,
+      "expected": {
+        "types": [
+          "rest"
+        ],
+        "minKm": 0,
+        "maxKm": 0,
+        "readiness": "good"
+      }
+    },
+    {
+      "name": "rest-cap",
+      "type": "rest",
+      "checkIn": "great",
+      "hasNote": true,
+      "weekKm": 59,
+      "expected": {
+        "types": [
+          "rest"
+        ],
+        "minKm": 0,
+        "maxKm": 0,
+        "readiness": "good"
+      }
+    },
+    {
+      "name": "rest-two-km-left",
+      "type": "rest",
+      "checkIn": "great",
+      "hasNote": true,
+      "weekKm": 58,
+      "expected": {
+        "types": [
+          "rest",
+          "easy"
+        ],
+        "minKm": 0,
+        "maxKm": 2,
+        "readiness": "good"
+      }
+    }
+  ],
+  "demoPlans": [
+    {
+      "date": "2026-11-29",
+      "slot": "morning",
+      "type": "long",
+      "km": 14.5,
+      "target": 30.4,
+      "cap": 33.4,
+      "week": 8.9
+    },
+    {
+      "date": "2026-11-29",
+      "slot": "midday",
+      "type": "easy",
+      "km": 13,
+      "target": 30.4,
+      "cap": 33.4,
+      "week": 8.9
+    },
+    {
+      "date": "2026-11-29",
+      "slot": "evening",
+      "type": "easy",
+      "km": 10.5,
+      "target": 30.4,
+      "cap": 33.4,
+      "week": 8.9
+    }
+  ]
+}

@@ -10,12 +10,26 @@ import androidx.compose.ui.text.AnnotatedString
 class PacerSmokeTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
 
+    @Test fun weatherCitySearchIsAccessibleAlongsideToneInTopOptions() {
+        compose.onNodeWithContentDescription("AI recommendation options").performClick()
+        compose.onNodeWithText("Weather location").assertIsDisplayed()
+        compose.onNodeWithTag("tone-selector").assertIsDisplayed()
+        compose.onNodeWithText("Find city").assertIsNotEnabled()
+        compose.onNodeWithTag("weather-city-query").performTextReplacement("Ri")
+        compose.onNodeWithText("Find city").assertIsEnabled()
+        compose.activityRule.scenario.recreate()
+        compose.onNodeWithText("Connect", useUnmergedTree = true).performClick()
+        compose.onNodeWithText("Your data. Your call.").assertIsDisplayed()
+    }
+
     @Test fun toneSelectionPersistsAcrossActivityRecreation() {
         compose.onNodeWithContentDescription("AI recommendation options").performClick()
+        compose.onNodeWithTag("tone-selector").performClick()
         compose.onNodeWithText("Firm").performClick()
         compose.activityRule.scenario.recreate()
         compose.onNodeWithContentDescription("AI recommendation options").performClick()
-        compose.onNodeWithText("Firm").assertIsDisplayed()
+        compose.onNodeWithTag("tone-selector").assertTextContains("Firm")
+        compose.onNodeWithTag("tone-selector").performClick()
         compose.onNodeWithContentDescription("Selected").assertExists()
         compose.onNodeWithText("Matter-of-fact").performClick()
     }

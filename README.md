@@ -1,6 +1,10 @@
 # Pocket Pacer for Android
 
-A native **Kotlin + Jetpack Compose** companion to the original [Pocket Pacer website](https://github.com/daaaaaavis/PocketPacer). A separate Android application and Git history, sharing the original product's charcoal surfaces, lime `#C8F55A` accent, calm cards and one-day-at-a-time training approach.
+Adjusts today's planned run to your training, recovery, the weather and how you feel. **Firebase AI Logic** runs Gemini Nano on supported Android phones, with cloud Gemini as an explicit opt-in fallback. A clearly labelled logic-based recommendation remains available when neither AI path works.
+
+This is the native **Kotlin + Jetpack Compose** companion to the [Pocket Pacer web app](https://github.com/daaaaaavis/PocketPacer), with the same charcoal surfaces, lime accent and one-day-at-a-time approach. No account or watch is needed to try the altered demo data.
+
+**[Download signed Android APK](https://github.com/Kondors/PocketPacer-Android/releases/tag/v0.2.12)** · **[Try the web app](https://pocketpacer.vercel.app)** · **[Judge testing guide](docs/judge-testing.md)**
 
 ## #BuildHybridAI 2026
 
@@ -16,6 +20,8 @@ Android development began on November 22, 2026, during the contest; there was no
 
 **For judges:** install the signed APK on Android 8.0+, choose demo data, then check/download the local model. Use Local AI on a supported, ready phone; cloud fallback requires consent, internet and successful release reCAPTCHA App Check. Logic-based fallback is available without AI. Try Great/OK/Tired/Sore and a note such as “only 30 minutes”; compare the planned and adjusted session and its source badge. With local AI, regenerate/change tone to get a new explanation while keeping unchanged-input workout decisions stable. Turn off cloud fallback and enable airplane mode to test genuine local inference; a Cached badge means a saved full answer was reused.
 
+See the [step-by-step testing guide](docs/judge-testing.md) for fresh-inference checks, cloud consent and failure handling. The dated [submission review](docs/submission-review.md) separates confirmed behavior from outstanding publication, video and device-validation tasks; it is not a claim of contest eligibility.
+
 The signed 0.2.12 release includes the current web-matching logo, with Natural Earth outline and clipped contour lines.
 
 ## Run it
@@ -23,6 +29,8 @@ The signed 0.2.12 release includes the current web-matching logo, with Natural E
 For the owner-signed test APK, download [Pocket Pacer 0.2.12](https://github.com/Kondors/PocketPacer-Android/releases/tag/v0.2.12). The release includes installation notes and a SHA-256 checksum; source archives are available alongside the APK.
 
 Open this folder in Android Studio, let Gradle sync, select an Android device or emulator and run `app`. Android 8.0 / API 26 or later is required. The app starts in demo mode without an account, watch, API key or Firebase configuration.
+
+The source checkout and CI debug artifact omit the owner's Firebase configuration and cannot demonstrate AI until you configure your own Firebase project. For the configured demo, use the signed APK linked above. Android 8.0 compatibility does not imply local-model support; on-device inference requires a supported physical phone with a ready AICore model. An emulator can test the interface, logic-based planning and cloud AI, but cannot verify Gemini Nano.
 
 Build from a terminal with JDK 25 (Android Studio's bundled runtime works) and Android SDK platform 37:
 
@@ -52,6 +60,22 @@ The Gradle wrapper is included; a global Gradle install is unnecessary. The buil
 
 This is a native app with Android navigation, lifecycle state and system insets. It does not embed a website or use a WebView. The manual Pocket Pacer JSON export-import card was removed in 0.2.1; existing imported datasets remain intact.
 
+## Android and web: one product, platform-specific behavior
+
+Both versions use the same altered 12-week demo dataset, single-day planning approach, median-based weekly target, check-in, optional note, weather context, code-enforced workout limits and visible inference source. They use Firebase AI Logic at runtime, with cloud consent and App Check. Different models and prompts can produce different valid wording or distances; matching policy does not mean identical answers.
+
+| Capability | Native Android | Web |
+| --- | --- | --- |
+| Local inference | Firebase Android SDK and AICore on supported physical phones | Firebase JavaScript SDK and Gemini Nano in supported desktop Chrome |
+| Cloud access | Consent plus release reCAPTCHA Enterprise App Check; debug provider only in debug builds | Consent plus web reCAPTCHA Enterprise App Check |
+| Getting started | First-launch data and AI-mode setup | Opens directly in demo mode |
+| Garmin personal-key import | Direct HTTPS import; credentials in memory | Browser import through the web project's restricted relay |
+| Saved data | App-private local storage; Android backup/transfer excluded | Browser localStorage |
+| Local regeneration | Rewrites the explanation while keeping the accepted workout for unchanged inputs | Runs adjustment again within the web policy |
+| Planned-rest “Run anyway” | Adds an AI prompt request; never bypasses workout limits | Separate athlete override within the web's documented restrictions |
+
+Android's tone labels are **Supportive**, **Matter-of-fact**, **Firm** and **Cheeky (Explicit)**. Tone changes wording, not workout limits. The web currently uses different labels for the same style choices. Options contains both tone and weather location; first-launch setup remains Android-only.
+
 ## Planning and AI behavior
 
 Weekly volume uses the median of up to four full calendar weeks. After a week under 70% of usual, the comeback target is at least 75% of usual without exceeding it. Check-in, recovery, time, weather and weekly-cap limits apply before and after AI. Explicit time availability caps distance at estimated easy pace; pain and time constraints apply together.
@@ -76,7 +100,7 @@ The owner confirmed a successful live import with a real Garmin personal key. Au
 
 ## Enable Firebase AI
 
-The unconfigured app is intentionally usable. AI actions then return a clearly labelled **Safety rules** result, never a simulated AI response. Actual local and cloud inference still require owner setup and device validation.
+The unconfigured app is intentionally usable for demo planning. When AI cannot be used, the app explains the failure and offers a clearly labelled logic-based fallback, never a simulated AI response. Actual local and cloud inference require Firebase setup and device validation.
 
 First-launch setup prepares the stable local model and runs a fixed-prompt, local-only inference test before enabling **Use Local AI**. Model presence alone is insufficient. Cloud App Check access is checked independently, even if local inference succeeds, with up to 60 seconds for a new installation's verification. A successful App Check exchange authorizes access; it does not prove a cloud recommendation has succeeded. Selecting **Allow Cloud AI fallback** saves cloud consent immediately, using the same setting as Connect. If the initial cloud check fails, users can explicitly allow cloud for a later retry or choose logic-based fallback. No training data is sent by these setup checks.
 
@@ -107,13 +131,15 @@ History determines the base plan. The model chooses a session within code-genera
 
 Training exports, notes, check-ins, preferences and accepted AI answers are stored in the app's private local storage. Android cloud backup and device transfer are excluded. Only summarised recovery statements, plan, check-in, optional note, timing assumptions and weather values go to AI. The model is not given the raw dataset, city name or coordinates. Anything typed in the optional note is included in the prompt, so avoid personal information there. City searches and forecast coordinates go to Open-Meteo. No analytics or background account sync is included.
 
+Pocket Pacer is a training demo, not a medical assessment or a way to decide whether an injury is safe to run through. Automated limits do not establish medical safety.
+
 ## Validation status and remaining checks
 
 - Signed 0.2.12 APK and checksum are published on GitHub Releases; its signature, altered demo and release reCAPTCHA provider were checked. Debug App Check is excluded from the signed release.
-- Actual cloud inference was verified through the Android SDK on the emulator with its registered debug token. The owner reports cloud working on a teammate's phone using reCAPTCHA. This does not certify every device or release installation.
-- The owner verified on-device AI on a physical Pixel, including airplane mode with cloud fallback off, and subsequently confirmed stable recommendations. Exact Nano model version is still unconfirmed. Emulator cloud/synthetic parser tests are not Nano verification.
+- Actual cloud inference was verified through the Android SDK on the emulator with its registered debug token. The owner also confirmed a successful cloud recommendation in the signed 0.2.12 APK after the API allowlist change, using release reCAPTCHA App Check. This does not certify every device or release installation.
+- The owner verified on-device AI on a physical Pixel 11 Pro, including airplane mode with cloud fallback off, and reported the in-app model check as **`nano-v4-full`**. This is owner-reported device evidence, not independent certification of every phone. Emulator cloud/synthetic parser tests are not Nano verification.
 - The owner confirmed a successful live Garmin import with a real personal key. The demo video is still pending.
-- On November 30, 2026, the owner reported narrowing the Android key's API allowlist to Firebase AI Logic, Firebase App Check and Firebase Installations. Package/signing-fingerprint restrictions have not yet been independently confirmed; a live signed-release App Check/cloud inference retest after the change remains pending.
+- On November 30, 2026, the owner reported narrowing the Android key's API allowlist to Firebase AI Logic, Firebase App Check and Firebase Installations, and confirmed signed-release cloud generation afterward. Package/signing-fingerprint restrictions have not yet been independently confirmed.
 - Repository visibility remains owner-managed. Dependency graph, Dependabot alerts and Dependabot security updates were enabled and verified on November 30, 2026; secret scanning and push protection were not offered in the current private-repository settings. Configurable bedtime, background/watch sync and Firestore persistence are not implemented.
 
 The optional `FirebaseConnectionTest` verifies real App Check attestation and a validated AI recommendation through the Android SDK. It is skipped unless explicitly enabled, because it contacts the live backend. After configuring Firebase and registering the device token, run:

@@ -4,6 +4,8 @@ A native **Kotlin + Jetpack Compose** companion to the original [Pocket Pacer we
 
 ## Run it
 
+For the owner-signed test APK, download [Pocket Pacer 0.2.11](https://github.com/Kondors/PocketPacer-Android/releases/tag/v0.2.11). The release includes installation notes and a SHA-256 checksum; source archives are available alongside the APK.
+
 Open this folder in Android Studio, let Gradle sync, select an Android device or emulator and run `app`. Android 8.0 / API 26 or later is required. The app starts in demo mode without an account, watch, API key or Firebase configuration.
 
 Build from a terminal with JDK 25 (Android Studio's bundled runtime works) and Android SDK platform 37:

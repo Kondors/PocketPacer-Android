@@ -290,3 +290,5 @@ Created two code-rendered workflow diagrams and captured current public web Toda
 ## 2026-11-30 — Published submission documentation refresh
 
 Linked the uploaded video and submitted Devpost project in README; corrected publication status and shared tone labels. Refreshed submission-review current status while preserving disclosed history and validation limits. Updated GitHub About metadata following the web repository, and v0.2.12 release notes with owner-confirmed cloud generation after the API allowlist change. APK, checksum, signing and app code are unchanged. Reviewed documentation diffs and whitespace; no runtime build needed. Preserved unrelated Gradle JVM configuration.
+
+Fetched web main and confirmed commit 3a68109 already resolves the previously noted Android App Check and Auth/Firestore description issues; updated the review accordingly. Preserved that commit when integrating README changes.

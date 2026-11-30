@@ -38,11 +38,7 @@ The shared description is: **Pocket Pacer adjusts today's planned run to trainin
 
 Android README now distinguishes its onboarding, direct HTTPS Garmin import, app-private storage, local wording-only regeneration and prompt-only Run anyway from the web. The live web and Android builds show Supportive, Matter-of-fact, Firm and Cheeky (Explicit); both READMEs now use these labels. See the [comparison table](../README.md#android-and-web-one-product-platform-specific-behavior).
 
-Web main still needs these Android-reference corrections in a separately authorized web change:
-
-- README's App Check bullet says Android release uses Play Integrity. Replace with **reCAPTCHA Enterprise on web and Android release; debug provider only in development**.
-- AGENTS.md says the sideloaded APK has no cloud path because of Play Integrity. Replace with **Android tries on-device first and supports consented cloud fallback via release reCAPTCHA Enterprise App Check; judges can use the signed APK**.
-- AGENTS.md lists anonymous Authentication and Firestore saving as stack features while its current behavior notes say results/check-ins remain local. Distinguish planned services from implemented behavior before using those claims in the submission.
+Web commit `3a68109` already corrected README and AGENTS.md to describe Android release reCAPTCHA App Check and consented cloud access, and removed Auth/Firestore from implemented stack claims. Those earlier review items are resolved.
 
 The original review inspected the web repository read-only. The owner subsequently authorized its README video, submission-status and tone-label updates.
 

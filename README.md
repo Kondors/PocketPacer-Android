@@ -13,14 +13,15 @@ This is the native **Kotlin + Jetpack Compose** companion to the [Pocket Pacer w
 | Platform | Native Android, Kotlin + Jetpack Compose; Gemini Nano through Firebase AI Logic on supported phones |
 | Companion web project | [Source](https://github.com/daaaaaavis/PocketPacer) · [Live demo](https://pocketpacer.vercel.app) |
 | Signed Android APK | [0.2.12 test release](https://github.com/Kondors/PocketPacer-Android/releases/tag/v0.2.12) |
-| Demo video | Pending recording/submission link |
+| Demo video | [Watch the submitted demo](https://youtu.be/bhYYbBrzgdQ) |
+| Submission | [Pocket Pacer on Devpost](https://devpost.com/software/pocketpacer) · Public source repository |
 | Team | [@Kondors](https://github.com/Kondors) (Android) and [@daaaaaavis](https://github.com/daaaaaavis) (web) |
 
 Android development began on November 22, 2026, during the contest; there was no earlier Pocket Pacer Android code. The companion web project began November 21. Android was built with Codex assistance; the web project credits Claude Code and Codex. Open-source SDKs/libraries, Open-Meteo, Natural Earth data and the anonymised, altered Garmin demo data are external inputs. See [NOTICE](NOTICE) and [worklog](docs/worklog.md).
 
 **For judges:** install the signed APK on Android 8.0+, choose demo data, then check/download the local model. Use Local AI on a supported, ready phone; cloud fallback requires consent, internet and successful release reCAPTCHA App Check. Logic-based fallback is available without AI. Try Great/OK/Tired/Sore and a note such as “only 30 minutes”; compare the planned and adjusted session and its source badge. With local AI, regenerate/change tone to get a new explanation while keeping unchanged-input workout decisions stable. Turn off cloud fallback and enable airplane mode to test genuine local inference; a Cached badge means a saved full answer was reused.
 
-See the [step-by-step testing guide](docs/judge-testing.md) for fresh-inference checks, cloud consent and failure handling. The dated [submission review](docs/submission-review.md) separates confirmed behavior from outstanding publication, video and device-validation tasks; it is not a claim of contest eligibility.
+See the [step-by-step testing guide](docs/judge-testing.md) for fresh-inference checks, cloud consent and failure handling. The dated [submission review](docs/submission-review.md) separates confirmed behavior from publication status and remaining validation limits; it is not a claim of contest eligibility.
 
 The signed 0.2.12 release includes the current web-matching logo, with Natural Earth outline and clipped contour lines.
 
@@ -74,7 +75,7 @@ Both versions use the same altered 12-week demo dataset, single-day planning app
 | Local regeneration | Rewrites the explanation while keeping the accepted workout for unchanged inputs | Runs adjustment again within the web policy |
 | Planned-rest “Run anyway” | Adds an AI prompt request; never bypasses workout limits | Separate athlete override within the web's documented restrictions |
 
-Android's tone labels are **Supportive**, **Matter-of-fact**, **Firm** and **Cheeky (Explicit)**. Tone changes wording, not workout limits. The web currently uses different labels for the same style choices. Options contains both tone and weather location; first-launch setup remains Android-only.
+Both builds use the tone labels **Supportive**, **Matter-of-fact**, **Firm** and **Cheeky (Explicit)**. Tone changes wording, not workout limits. Options contains both tone and weather location; first-launch setup remains Android-only.
 
 ## Planning and AI behavior
 
@@ -138,9 +139,9 @@ Pocket Pacer is a training demo, not a medical assessment or a way to decide whe
 - Signed 0.2.12 APK and checksum are published on GitHub Releases; its signature, altered demo and release reCAPTCHA provider were checked. Debug App Check is excluded from the signed release.
 - Actual cloud inference was verified through the Android SDK on the emulator with its registered debug token. The owner also confirmed a successful cloud recommendation in the signed 0.2.12 APK after the API allowlist change, using release reCAPTCHA App Check. This does not certify every device or release installation.
 - The owner verified on-device AI on a physical Pixel 11 Pro, including airplane mode with cloud fallback off, and reported the in-app model check as **`nano-v4-full`**. This is owner-reported device evidence, not independent certification of every phone. Emulator cloud/synthetic parser tests are not Nano verification.
-- The owner confirmed a successful live Garmin import with a real personal key. The demo video is still pending.
+- The owner confirmed a successful live Garmin import with a real personal key. The [demo video](https://youtu.be/bhYYbBrzgdQ) is uploaded and linked in the submitted Devpost project.
 - On November 30, 2026, the owner reported narrowing the Android key's API allowlist to Firebase AI Logic, Firebase App Check and Firebase Installations, and confirmed signed-release cloud generation afterward. Package/signing-fingerprint restrictions have not yet been independently confirmed.
-- Repository visibility remains owner-managed. Dependency graph, Dependabot alerts and Dependabot security updates were enabled and verified on November 30, 2026; secret scanning and push protection were not offered in the current private-repository settings. Configurable bedtime, background/watch sync and Firestore persistence are not implemented.
+- The repository and signed release are public. Dependency graph, Dependabot alerts and security updates were verified on November 30, 2026. Secret scanning and push protection were unavailable during the earlier private-repository check; their public-repository status has not been reverified. Configurable bedtime, background/watch sync and Firestore persistence are not implemented.
 
 The optional `FirebaseConnectionTest` verifies real App Check attestation and a validated AI recommendation through the Android SDK. It is skipped unless explicitly enabled, because it contacts the live backend. After configuring Firebase and registering the device token, run:
 

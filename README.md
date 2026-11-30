@@ -2,9 +2,25 @@
 
 A native **Kotlin + Jetpack Compose** companion to the original [Pocket Pacer website](https://github.com/daaaaaavis/PocketPacer). A separate Android application and Git history, sharing the original product's charcoal surfaces, lime `#C8F55A` accent, calm cards and one-day-at-a-time training approach.
 
+## #BuildHybridAI 2026
+
+| | |
+| --- | --- |
+| Platform | Native Android, Kotlin + Jetpack Compose; Gemini Nano through Firebase AI Logic on supported phones |
+| Companion web project | [Source](https://github.com/daaaaaavis/PocketPacer) · [Live demo](https://pocketpacer.vercel.app) |
+| Signed Android APK | [0.2.12 test release](https://github.com/Kondors/PocketPacer-Android/releases/tag/v0.2.12) |
+| Demo video | Pending recording/submission link |
+| Team | [@Kondors](https://github.com/Kondors) (Android) and [@daaaaaavis](https://github.com/daaaaaavis) (web) |
+
+Android development began on November 22, 2026, during the contest; there was no earlier Pocket Pacer Android code. The companion web project began November 21. Android was built with Codex assistance; the web project credits Claude Code and Codex. Open-source SDKs/libraries, Open-Meteo, Natural Earth data and the anonymised, altered Garmin demo data are external inputs. See [NOTICE](NOTICE) and [worklog](docs/worklog.md).
+
+**For judges:** install the signed APK on Android 8.0+, choose demo data, then check/download the local model. Use Local AI on a supported, ready phone; cloud fallback requires consent, internet and successful release reCAPTCHA App Check. Logic-based fallback is available without AI. Try Great/OK/Tired/Sore and a note such as “only 30 minutes”; compare the planned and adjusted session and its source badge. With local AI, regenerate/change tone to get a new explanation while keeping unchanged-input workout decisions stable. Turn off cloud fallback and enable airplane mode to test genuine local inference; a Cached badge means a saved full answer was reused.
+
+The signed 0.2.12 release includes the current web-matching logo, with Natural Earth outline and clipped contour lines.
+
 ## Run it
 
-For the owner-signed test APK, download [Pocket Pacer 0.2.11](https://github.com/Kondors/PocketPacer-Android/releases/tag/v0.2.11). The release includes installation notes and a SHA-256 checksum; source archives are available alongside the APK.
+For the owner-signed test APK, download [Pocket Pacer 0.2.12](https://github.com/Kondors/PocketPacer-Android/releases/tag/v0.2.12). The release includes installation notes and a SHA-256 checksum; source archives are available alongside the APK.
 
 Open this folder in Android Studio, let Gradle sync, select an Android device or emulator and run `app`. Android 8.0 / API 26 or later is required. The app starts in demo mode without an account, watch, API key or Firebase configuration.
 
@@ -36,25 +52,15 @@ The Gradle wrapper is included; a global Gradle install is unnecessary. The buil
 
 This is a native app with Android navigation, lifecycle state and system insets. It does not embed a website or use a WebView. The manual Pocket Pacer JSON export-import card was removed in 0.2.1; existing imported datasets remain intact.
 
-## Matching the web planner
+## Planning and AI behavior
 
-Version 0.2.10 accepts a usable explanation when the local model adds metadata or echoes matching workout fields. The fixed AI decision is never replaced by those fields. Conflicting workout fields trigger a wording retry; repeated explanation-format failures retain the validated AI workout with the existing “Explanation supplied by safety rules” label. SDK availability, timeout and inference-source errors still follow the normal failure path. Accepted-decision cache keys are unchanged, so this format fix does not reroll saved workouts.
+Weekly volume uses the median of up to four full calendar weeks. After a week under 70% of usual, the comeback target is at least 75% of usual without exceeding it. Check-in, recovery, time, weather and weekly-cap limits apply before and after AI. Explicit time availability caps distance at estimated easy pace; pain and time constraints apply together.
 
-Version 0.2.9 separates on-device workout selection from tone and regeneration. Selection uses a tone-free request, zero temperature, top-K 1 and a seed derived from the training inputs. Its validated AI decision is reused while those inputs stay unchanged; changing note/recovery/weather/plan triggers a new selection. Regeneration performs fresh local inference for the explanation only, with its selected tone and varied phrasing. The writer cannot return workout fields. A current accepted local decision can also be reused after restoring a saved answer. The mild-discomfort example now uses the web's slightly-shorter choice (9.5 km to 8 km), rather than halving the distance. Time and recovery restrictions still take priority. Each local inference allows 90 seconds; initial selection plus explanation can take longer than a wording-only regeneration. No deterministic workout fallback is presented as AI.
+Local AI first selects and validates a workout with stable inputs/sampling, then generates its explanation separately in the selected tone. Regeneration changes wording, not the accepted workout, unless training inputs change. Only the explanation is recovered when its JSON format fails; code-written explanations are labelled. Real SDK/source/availability errors still use the explicit failure flow. A logic-based workout is never labelled AI.
 
-Version 0.2.8 clarifies the web's good-readiness/mild-symptom exception for Android's local and cloud prompts. On a planned running day with normal recovery, “knee hurts a bit” prefers a shorter easy session rather than defaulting to rest. The compact prompt includes a decision-only example and keeps style in the native system instruction. Tired/sore, reduced recovery, severe or unclear symptoms and other rest restrictions still win. This changes model guidance; it does not convert a model-selected rest response into a run or claim identical outputs across models. Older cached answers are invalidated.
+On a planned rest day, **Run anyway** only appends a note request. AI must classify it as wants_more, with good readiness, no completed run and cap room, before a short easy session is allowed. Tired/sore, recovery concerns, illness/pain and thunderstorms remain restrictions. This intentionally differs from the web's direct override.
 
-Version 0.2.7 applies pain and time constraints together, including comma-separated notes such as “knee hurts a bit, time is only 30min”. A single model classification cannot hide pain behind a time limit: tired/sore check-ins or reduced recovery require rest when pain is mentioned. With good readiness, the existing policy permits either rest or a short easy run for mild symptoms; it does not guarantee a run. Directly negated pain statements do not trigger this rule. Both prompt paths prioritise the safety constraint when classifying mixed notes. The emulator can test cloud inference and the compact prompt through cloud; it cannot verify Gemini Nano.
-
-Version 0.2.6 prioritises the current optional note before styling or rephrasing a recommendation. Explicit time-availability statements such as “Time is only 30mins” cap distance using estimated easy pace, rounded down to half kilometres, for local AI, cloud AI and logic-based fallback. This narrow parser does not treat past runs, sleep durations or negated availability as a time budget; other prose still needs model interpretation. Local answers that classify a time limit, tightness or pain but keep a long/tempo/strides workout are rejected and retried. Repeated distance violations use a bounded, labelled code repair. Existing recovery, weather and weekly limits still apply.
-
-Version 0.2.5 added a compact native system instruction with the selected tone, explicit sampling and a fresh seed per generation request. Regeneration bypasses saved answers and supplies the prior explanation as quoted data to rephrase. A safe workout can stay the same; new wording is requested without loosening its limits. False reduction claims are rejected and retried. The owner confirmed improved tone and wording with local AI on their Pixel; the latest note changes still require a physical-device retest.
-
-Version 0.2.4 bundles the altered demo and Natural Earth Latvia outline from web commit `d89560f`. Weekly volume uses the median of up to four full calendar weeks; after a week under 70% of usual, the target returns at 75% of usual or last week +10%, whichever is higher, without exceeding usual. Notes and weather warnings allow a shorter session, and the same good/mild/poor readiness bounds apply before validation.
-
-On a planned rest day, **Run anyway** adds a request to the optional note. The athlete then generates a recommendation through the selected AI mode. It never directly creates a workout. Only an AI classification of `wants_more`, with good readiness, no completed run and room under the weekly cap, can turn rest into a short easy run. Tired/sore, any recovery concern, illness/pain, thunderstorms and the weekly cap remain enforced. Logic-based fallback keeps the rest day and explains why. This preserves Android's cap instead of copying the web's direct override.
-
-The AI uses the web's prompt rules and worked examples, with Android's tone labels and 90-second local cold-start allowance. One validation retry is followed by the web's bounded-distance/wording repair policy where the response is otherwise usable; code-supplied explanations are labelled. Invalid session types or unparseable answers still produce the explicit AI failure/fallback flow. Fixtures generated from the web's weekly and bounds implementations exercise both the rules and the current demo's three time slots.
+The altered demo and outline follow the web project; the Android logo also includes its clipped contour lines. Reproducible web-policy fixtures cover weekly planning and bounds. Detailed version history and validation are in [docs/worklog.md](docs/worklog.md).
 
 ## Import your Garmin training
 
@@ -66,7 +72,7 @@ Before the result reaches storage, planning or AI, the on-device `GarminAnonymiz
 
 After success, Today and Data switch to **Garmin**. Only the anonymised export is stored in the app's private local preferences. Cancelling, an invalid key or a failed request keeps the previous dataset. **Switch to demo data** removes the import and clears cached recommendations. Cloud AI still requires its separate consent; it receives recovery/plan summaries, never the key or raw watch records. Garmin is not affiliated with or endorsing Pocket Pacer.
 
-Reference conversion and request-flow tests use synthetic fixtures; live Garmin account access must be verified with the owner's own key in the app. See the [Garmin Personal API guide](https://developer.garmin.com/gc-developer-program/personal/personal-api/) for creating a key.
+The owner confirmed a successful live import with a real Garmin personal key. Automated conversion and request-flow tests use synthetic fixtures. See the [Garmin Personal API guide](https://developer.garmin.com/gc-developer-program/personal/personal-api/) for creating a key.
 
 ## Enable Firebase AI
 
@@ -87,7 +93,7 @@ Firebase's Android hybrid support is experimental. Check the [Android hybrid gui
 
 ### If on-device AI is unavailable
 
-Earlier builds forced the `PREVIEW` model channel. That requires separate [AICore Developer Preview access](https://developers.google.com/ml-kit/genai/aicore-dev-preview) and could report unavailable even on supported hardware. Version 0.2.1 uses the stable channel and no longer cancels a warm-up after five seconds. Inference and the local test allow 90 seconds to accommodate a first cold start. Thinking is disabled for the short JSON recommendation, and local output has a 512-token budget. Saved answers use a new cache version so a previous preview/cloud answer isn't reused under the corrected configuration.
+Local AI uses STABLE (no preview enrollment), verified inference sources and a 90-second allowance per inference for cold starts; initial selection plus explanation can take longer than a wording-only regeneration.
 
 On a Pixel, update Android AICore under **Settings → your Google profile → All services → System services → Android AICore** and check Google Play system updates. Restart if needed, then run Check/download followed by Test on-device AI. The app reports the actual AICore model name when available and safe SDK error codes with actions for storage, system updates, foreground-only use and busy/quota conditions. It does not display raw exception messages, prompts or credentials. A supported phone still needs its model to be provisioned/downloaded. See [Google's supported devices](https://developers.google.com/ml-kit/genai/).
 
@@ -99,13 +105,14 @@ History determines the base plan. The model chooses a session within code-genera
 
 Training exports, notes, check-ins, preferences and accepted AI answers are stored in the app's private local storage. Android cloud backup and device transfer are excluded. Only summarised recovery statements, plan, check-in, optional note, timing assumptions and weather values go to AI. The model is not given the raw dataset, city name or coordinates. Anything typed in the optional note is included in the prompt, so avoid personal information there. City searches and forecast coordinates go to Open-Meteo. No analytics or background account sync is included.
 
-## Remaining owner validation
+## Validation status and remaining checks
 
-- The local Android registration, generated Firebase configuration, App Check debug token and real cloud recommendation were verified on the API 37 emulator on November 22, 2026. Other debug installations need a registered debug token; configured release APKs use reCAPTCHA instead and do not require debug-token registration.
-- On November 25, 2026, the owner generated a Today recommendation labelled **On-device AI** on a physical Pixel 11 Pro with airplane mode on and cloud fallback off.
-- Validate release signing, Android reCAPTCHA App Check and actual cloud inference on a physical device before distribution.
-- Verify a live Garmin personal-key import on your device. Configurable bedtime, saved-answer comparison, background/watch sync and Firestore persistence are not implemented. Provider names are plain text and imply no affiliation.
-- Repository starts private, matching the original project's pre-submission policy. Make it public with its Apache license before a hackathon submission, after reviewing the official rules.
+- Signed 0.2.12 APK and checksum are published on GitHub Releases; its signature, altered demo and release reCAPTCHA provider were checked. Debug App Check is excluded from the signed release.
+- Actual cloud inference was verified through the Android SDK on the emulator with its registered debug token. The owner reports cloud working on a teammate's phone using reCAPTCHA. This does not certify every device or release installation.
+- The owner verified on-device AI on a physical Pixel, including airplane mode with cloud fallback off, and subsequently confirmed stable recommendations. Exact Nano model version is still unconfirmed. Emulator cloud/synthetic parser tests are not Nano verification.
+- The owner confirmed a successful live Garmin import with a real personal key. The demo video is still pending.
+- API-key restrictions were inspected in Google Cloud on November 30, 2026: the Android key currently has no application restriction and permits 25 APIs. Package/signing-fingerprint and minimal API restrictions are not yet confirmed complete.
+- Repository visibility remains owner-managed. This review does not change publication or repository-security settings. Configurable bedtime, background/watch sync and Firestore persistence are not implemented.
 
 The optional `FirebaseConnectionTest` verifies real App Check attestation and a validated AI recommendation through the Android SDK. It is skipped unless explicitly enabled, because it contacts the live backend. After configuring Firebase and registering the device token, run:
 
@@ -123,7 +130,7 @@ Connected tests preserve app installations so a test run does not discard the de
 | `app/src/main/java/app/pocketpacer/android/plan` | Plan, recovery signals, timing, distance and intensity limits |
 | `app/src/main/java/app/pocketpacer/android/data` | Training export parser and Open-Meteo client |
 | `app/src/main/java/app/pocketpacer/android/ai` | Firebase AI Logic inference and JSON validation |
-| `app/src/main/assets/demo.json` | Original anonymised demo data |
+| `app/src/main/assets/demo.json` | Anonymised demo with altered health values |
 | `app/src/debug`, `app/src/release` | Separate debug / reCAPTCHA Enterprise App Check initialization |
 | `app/src/test`, `app/src/androidTest` | Planner tests and native UI smoke tests |
 

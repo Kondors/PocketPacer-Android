@@ -28,8 +28,8 @@ android {
         applicationId = "app.pocketpacer.android"
         minSdk = 26
         targetSdk = 37
-        versionCode = 13
-        versionName = "0.2.11"
+        versionCode = 14
+        versionName = "0.2.12"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("boolean", "FIREBASE_CONFIGURED", firebaseConfigured.toString())
         buildConfigField("String", "RECAPTCHA_SITE_KEY", "\"\"")

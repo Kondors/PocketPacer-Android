@@ -1,6 +1,6 @@
 # Pocket Pacer Android
 
-This directory is the independent native Android application. The original Vue website is in the sibling `Firebase hackathon/PocketPacer` project. Never modify or publish that repository as part of routine Android work.
+This directory is the independent native Android application. The original Vue website is [PocketPacer](https://github.com/daaaaaavis/PocketPacer). Never modify or publish that repository as part of routine Android work.
 
 ## Scope and decisions
 - Kotlin + Jetpack Compose; no website wrapper or WebView. Android API 26+, target/compile 37.
@@ -13,7 +13,7 @@ This directory is the independent native Android application. The original Vue w
 - Debug App Check and release reCAPTCHA Enterprise App Check have separate source sets. Keep the Android site key in ignored local.properties as appCheck.recaptchaSiteKey. Never commit Firebase configuration, debug tokens, signing keys or raw personal exports.
 - Configure Firebase through the ignored `app/google-services.json` and Google Services Gradle plugin; no JSON means a demo-only build. Firebase BoM manages AI Logic and App Check versions; on-device beta is pinned separately. The earlier `firebase.properties` configuration is retired.
 - Garmin personal-key import is authorised: direct HTTPS to the Personal API, memory-only credentials, website-equivalent allowlist anonymisation before persistence/planning/AI. Keep raw Garmin responses out of storage, logs and model inputs. No Strava, multi-week planning, watch sync or social features without a new request.
-- New GitHub repo: `Kondors/PocketPacer-Android`, private until owner chooses publication. Keep Kondors primary commit author and add `Co-authored-by: Codex <codex@openai.com>` for Codex commits.
+- Repository: [Kondors/PocketPacer-Android](https://github.com/Kondors/PocketPacer-Android). Publication and repository-security settings remain owner-managed. Keep Kondors primary commit author and add `Co-authored-by: Codex <codex@openai.com>` for Codex commits.
 
 ## Workflow
 Read this file, inspect Git status, preserve unrelated edits, and update `docs/worklog.md` after changes. Build with the wrapper. On this Windows machine Android Studio's JBR supplies JDK 25. Use `testDebugUnitTest`, `lintDebug` and (when a device is available) `connectedDebugAndroidTest` for relevant changes. Do not mark live AI verified without actual inference and App Check evidence.
@@ -22,14 +22,14 @@ Read this file, inspect Git status, preserve unrelated edits, and update `docs/w
 - [x] Independent Android project, Gradle wrapper, Apache license and original design direction.
 - [x] Native Today, Data and Connect implementation with demo data and offline planning.
 - [x] Firebase hybrid integration, explicit cloud consent, validation, retry and safety fallback implemented.
-- [x] Debug/release APK build, 14 unit tests, lint and two emulator UI smoke tests verified.
+- [x] Debug/release APK builds, 93 unit tests, lint and native emulator UI checks verified.
 - [x] Android Firebase app registered and local Google Services configuration supplied.
 - [x] App Check debug token registered and validated against Firebase.
 - [x] Actual cloud inference verified through the native Android SDK on the API 37 emulator.
 - [x] Owner verified a Today recommendation using on-device inference on a physical Pixel 11 Pro in airplane mode with cloud fallback off.
 - [ ] Confirm the exact Nano model version used on the Pixel.
 - [x] Garmin key import, website-equivalent anonymisation and native key-entry checks verified with synthetic responses (23 unit tests; emulator privacy check).
-- [ ] Live Garmin import verified by the owner using their own personal key.
+- [x] Live Garmin import verified by the owner using a real personal key.
 - [x] Source pushed to the separate GitHub repository.
 
-See README for current limitations and setup. Hackathon platform rules: the original project's `docs/hackathon-rules.md`; official rules govern. Do not represent an emulator demo as verified on-device AI.
+See README for current limitations and setup. Hackathon platform rules: the [web project's rules notes](https://github.com/daaaaaavis/PocketPacer/blob/main/docs/hackathon-rules.md); official rules govern. Do not represent an emulator demo as verified on-device AI.

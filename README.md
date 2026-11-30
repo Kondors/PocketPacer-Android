@@ -89,6 +89,8 @@ First-launch setup prepares the stable local model and runs a fixed-prompt, loca
 7. On a supported physical device, open **Connect → Check / download on-device model**, then **Test on-device AI**. Keep Pocket Pacer open. The test uses the stable model and a fixed sample workout. It passes when Firebase reports on-device inference and the app validates the recommendation.
 8. With cloud fallback off, Today uses only the on-device model. With fallback enabled, a failed local recommendation can trigger a cloud-only attempt. Source badges reflect the inference source reported by Firebase.
 
+Restrict the Android Firebase API key in Google Cloud to package `app.pocketpacer.android` and the signing certificate SHA-1 fingerprints of the permitted release/debug builds. Its API allowlist should contain Firebase AI Logic API (`firebasevertexai.googleapis.com`), Firebase App Check API (`firebaseappcheck.googleapis.com`) and Firebase Installations API (`firebaseinstallations.googleapis.com`). Keep required services enabled at project level; this is separate from the key's allowlist. Do not add the Gemini / Generative Language API to the client key's allowlist. Retest App Check and cloud inference after restriction changes, including a fresh signed installation.
+
 Firebase's Android hybrid support is experimental. Check the [Android hybrid guide](https://firebase.google.com/docs/ai-logic/hybrid/android/get-started) and [model configuration guide](https://firebase.google.com/docs/ai-logic/hybrid/android/configuration-options) before changing integration code. Firebase BoM 35.2.0 manages the AI Logic and App Check dependencies; the on-device SDK remains explicitly pinned to 16.0.0-beta08 because it is outside the BoM.
 
 ### If on-device AI is unavailable
@@ -111,8 +113,8 @@ Training exports, notes, check-ins, preferences and accepted AI answers are stor
 - Actual cloud inference was verified through the Android SDK on the emulator with its registered debug token. The owner reports cloud working on a teammate's phone using reCAPTCHA. This does not certify every device or release installation.
 - The owner verified on-device AI on a physical Pixel, including airplane mode with cloud fallback off, and subsequently confirmed stable recommendations. Exact Nano model version is still unconfirmed. Emulator cloud/synthetic parser tests are not Nano verification.
 - The owner confirmed a successful live Garmin import with a real personal key. The demo video is still pending.
-- API-key restrictions were inspected in Google Cloud on November 30, 2026: the Android key currently has no application restriction and permits 25 APIs. Package/signing-fingerprint and minimal API restrictions are not yet confirmed complete.
-- Repository visibility remains owner-managed. This review does not change publication or repository-security settings. Configurable bedtime, background/watch sync and Firestore persistence are not implemented.
+- On November 30, 2026, the owner reported narrowing the Android key's API allowlist to Firebase AI Logic, Firebase App Check and Firebase Installations. Package/signing-fingerprint restrictions have not yet been independently confirmed; a live signed-release App Check/cloud inference retest after the change remains pending.
+- Repository visibility remains owner-managed. Dependency graph, Dependabot alerts and Dependabot security updates were enabled and verified on November 30, 2026; secret scanning and push protection were not offered in the current private-repository settings. Configurable bedtime, background/watch sync and Firestore persistence are not implemented.
 
 The optional `FirebaseConnectionTest` verifies real App Check attestation and a validated AI recommendation through the Android SDK. It is skipped unless explicitly enabled, because it contacts the live backend. After configuring Firebase and registering the device token, run:
 
